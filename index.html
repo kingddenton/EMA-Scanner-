@@ -60,7 +60,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 <section class="panel">
 <h2>RSI diagnostic · matured universe</h2>
 <div class="note">Displays the latest RSI from the most recently completed candle for every coin in the matured universe. A green value marks a fresh crossing detected by this scan. Qualified coins remain in the section above for their full 24-hour period.</div>
-<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>#</th><th>Coin</th><th>24H change</th><th>24H quote volume</th><th>1m RSI</th><th>3m RSI</th><th>5m RSI</th><th>15m RSI</th><th>30m RSI</th><th>1H RSI</th><th>2H RSI</th><th>4H RSI</th><th>Admission</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="13" class="muted">Run a scan to populate RSI values.</td></tr></tbody></table></div>
+<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>#</th><th>Coin</th><th>24H change</th><th>24H quote volume</th><th>1m RSI</th><th>3m RSI</th><th>5m RSI</th><th>15m RSI</th><th>30m RSI</th><th>1H RSI</th><th>2H RSI</th><th>4H RSI</th><th>1m EMA (7/25/99)</th><th>3m EMA (7/25/99)</th><th>5m EMA (7/25/99)</th><th>15m EMA (7/25/99)</th><th>Admission</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="17" class="muted">Run a scan to populate RSI values.</td></tr></tbody></table></div>
 </section>
 
 <section class="panel"><h2>Activity log</h2><div class="log" id="log"></div></section>
@@ -105,6 +105,21 @@ async function buildMaturedUniverse(){
  $('universeStatus').textContent='Built '+new Date().toLocaleTimeString()+' · '+symbols.length+' active USDT perpetuals · '+passed.length+' passed 24H quote volume ≥ '+nfmt(minVol,0)+' USDT · '+matured.length+' selected by '+($('universeMode').value==='threshold'?'±'+nfmt(Number($('changeThreshold').value)||0,1)+'% 24H change':'Top '+$('topCount').value+' / Bottom '+$('bottomCount').value)+'.';
  return matured;
 }
+function emaLatest(closes,period){
+ if(closes.length<period)return null;
+ let value=closes.slice(0,period).reduce((a,b)=>a+b,0)/period;
+ const alpha=2/(period+1);
+ for(let i=period;i<closes.length;i++)value=closes[i]*alpha+value*(1-alpha);
+ return value;
+}
+function emaSnapshot(closes){
+ const e7=emaLatest(closes,7),e25=emaLatest(closes,25),e99=emaLatest(closes,99);
+ if(![e7,e25,e99].every(Number.isFinite))return null;
+ const alignment=e7>e25&&e25>e99?'BULLISH':e7<e25&&e25<e99?'BEARISH':'MIXED';
+ return {e7,e25,e99,alignment};
+}
+function emaFmt(v){return Number(v).toPrecision(6)}
+function emaCell(e){if(!e)return '<span class="muted">—</span>';const cls=e.alignment==='BULLISH'?'green':e.alignment==='BEARISH'?'red':'amber';return '<span class="'+cls+'">'+e.alignment+'</span><br><span class="note">7: '+emaFmt(e.e7)+'<br>25: '+emaFmt(e.e25)+'<br>99: '+emaFmt(e.e99)+'</span>'}
 function rsiSeries(closes,period){
  const out=new Array(closes.length).fill(null);if(closes.length<=period)return out;
  let gain=0,loss=0;for(let i=1;i<=period;i++){const diff=closes[i]-closes[i-1];if(diff>0)gain+=diff;else loss-=diff}
@@ -122,6 +137,7 @@ async function readTimeframe(symbol,tf,period,threshold){
  if(closed.length<period+2)throw new Error('Insufficient completed candles for '+tf.label);
  const closes=closed.map(k=>Number(k[4])),times=closed.map(k=>Number(k[6]));
  const values=rsiSeries(closes,period),latestIndex=values.length-1,current=values[latestIndex],previous=values[latestIndex-1];
+ const ema=TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null;
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
  const lastDone=Number(processed[key]||0);
  let crosses=[];
@@ -131,7 +147,7 @@ async function readTimeframe(symbol,tf,period,threshold){
   for(let i=firstIndex;i<=latestIndex;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}
  }
  processed[key]=times[latestIndex];
- return {value:current,previous,crosses,candleCloseTime:times[latestIndex]};
+ return {value:current,previous,crosses,candleCloseTime:times[latestIndex],ema};
 }
 function pruneQualified(){const now=Date.now();let changed=false;for(const [symbol,item] of Object.entries(qualified)){if(now>=Number(item.expiresAt)){delete qualified[symbol];changed=true}}if(changed)saveState()}
 function admit(symbol,hits){
@@ -151,7 +167,7 @@ function renderQualified(){
 }
 function renderDiagnostic(newHits){
  const hitsBySymbol=new Map();newHits.forEach(h=>{if(!hitsBySymbol.has(h.symbol))hitsBySymbol.set(h.symbol,new Set());hitsBySymbol.get(h.symbol).add(h.tfKey)});
- $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+'<td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="13" class="muted">No coins in the matured universe under the current selection.</td></tr>';
+ $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+emaCell(row.emas?.[tf.key])+'</td>').join('')+'<td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="17" class="muted">No coins in the matured universe under the current selection.</td></tr>';
 }
 async function scanOnce(){
  if(scanRunning)return;scanRunning=true;$('scanBtn').disabled=true;const started=Date.now();const newHits=[];
@@ -165,9 +181,9 @@ async function scanOnce(){
   $('scanStatus').textContent='Scanning RSI across '+list.length+' coins × 8 timeframes using '+workers+' concurrent workers. Request pacing is enabled to respect Binance limits.';
   const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));
   await pool(list,workers,async coin=>{
-   const vals={},hits=[],errors=[];
-   for(const tf of TIMEFRAMES){try{const result=await readTimeframe(coin.symbol,tf,period,threshold);vals[tf.key]=result.value;result.crosses.forEach(hit=>hits.push(hit));}catch(e){errors.push(tf.label+': '+e.message);vals[tf.key]=null}}
-   latestValues[coin.symbol]={values:vals,errors,updatedAt:Date.now()};
+   const vals={},emas={},hits=[],errors=[];
+   for(const tf of TIMEFRAMES){try{const result=await readTimeframe(coin.symbol,tf,period,threshold);vals[tf.key]=result.value;if(result.ema)emas[tf.key]=result.ema;result.crosses.forEach(hit=>hits.push(hit));}catch(e){errors.push(tf.label+': '+e.message);vals[tf.key]=null}}
+   latestValues[coin.symbol]={values:vals,emas,errors,updatedAt:Date.now()};
    const admitted=admit(coin.symbol,hits);if(admitted){admittedNow++;const q=qualified[coin.symbol];hits.forEach(h=>newHits.push({symbol:coin.symbol,tfKey:TIMEFRAMES.find(t=>t.label===h.tf)?.key,tf:h.tf,rsi:h.rsi}));log('ADMITTED '+coin.symbol+' · RSI crossed 80 on '+q.triggerTf+' (RSI '+nfmt(q.triggerRsi,1)+') · retention until '+new Date(q.expiresAt).toLocaleTimeString())}
    done++;if(done%10===0||done===list.length)$('scanStatus').textContent='RSI scan progress: '+done+'/'+list.length+' coins · '+admittedNow+' newly admitted · '+requestFailures+' request failures.';
   });
