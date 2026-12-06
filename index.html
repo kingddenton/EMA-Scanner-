@@ -35,7 +35,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="field"><label for="scanInterval">UNIVERSE REFRESH INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="3600" step="15" value="60"></div>
  <div class="field"><label for="concurrentWorkers">CONCURRENT WORKERS</label><input id="concurrentWorkers" type="number" min="1" max="20" step="1" value="8"></div>
 </div>
-<div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately.</div>
+<div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately. Concurrent workers control initial REST candle-history loading only; live monitoring is handled by WebSocket subscriptions.</div>
 <div class="actions"><button id="scanBtn">Connect / refresh once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
 </section>
 
