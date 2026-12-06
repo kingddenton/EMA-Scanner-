@@ -171,7 +171,7 @@ function handleWebSocketMessage(raw){
  const key=symbol+'|'+tf.key,cache=candleCache[key],last=cache?.times?.[cache.times.length-1];
  const ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
  if(!cache||time-last>ms*1.5){
-  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>recoveringKeys.delete(key))}
+  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>{saveState();recoveringKeys.delete(key)})}
   return;
  }
  if(handleClosedKline(symbol,tf,close,time))saveState();
