@@ -73,7 +73,7 @@ const TIMEFRAMES=[{key:'1m',label:'1m',interval:'1m'},{key:'3m',label:'3m',inter
 const $=id=>document.getElementById(id);
 const STORE_QUAL='emaRsiQualifiedUniverseV1';
 const STORE_PROCESSED='emaRsiProcessedCandlesV1';
-let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},scanRunning=false,autoRunning=false,scanTimer=null,lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
+let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},candleCache={},scanRunning=false,autoRunning=false,wsRunning=false,refreshRunning=false,scanTimer=null,wsSockets=[],wsGeneration=0,wsTargetSignature='',lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
 function log(s){const el=document.createElement('div');el.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(el)}
@@ -148,6 +148,81 @@ async function readTimeframe(symbol,tf,period,threshold){
  }
  processed[key]=times[latestIndex];
  return {value:current,previous,crosses,candleCloseTime:times[latestIndex],ema};
+}
+
+function handleSocketMessage(raw){handleWebSocketMessage(raw)}
+function socketStatus(){
+ const open=wsSockets.filter(x=>x.readyState===WebSocket.OPEN).length;
+ setStatus(open?'WebSocket live '+open+'/'+wsSockets.length:'Connecting WebSocket',open>0);
+}
+function connectShard(symbols,generation,index){
+ if(!wsRunning||generation!==wsGeneration)return;
+ const socket=new WebSocket('wss://fstream.binance.com/ws');wsSockets.push(socket);
+ socket.onopen=()=>{
+  if(generation!==wsGeneration){socket.close();return}
+  const streams=[];symbols.forEach(sym=>TIMEFRAMES.forEach(tf=>streams.push(sym.toLowerCase()+'@kline_'+tf.interval)));
+  let offset=0;
+  const send=()=>{if(generation!==wsGeneration||socket.readyState!==WebSocket.OPEN)return;if(offset>=streams.length)return;socket.send(JSON.stringify({method:'SUBSCRIBE',params:streams.slice(offset,offset+64),id:index*1000+Math.floor(offset/64)+1}));offset+=64;if(offset<streams.length)setTimeout(send,250)};
+  send();log('WebSocket connection '+(index+1)+' open for '+symbols.length+' coins.');socketStatus();
+ };
+ socket.onmessage=e=>handleSocketMessage(e.data);
+ socket.onerror=()=>{try{socket.close()}catch(e){}};
+ socket.onclose=()=>{if(generation!==wsGeneration||!wsRunning)return;socketStatus();setTimeout(()=>{if(wsRunning&&generation===wsGeneration)connectShard(symbols,generation,index)},3000)};
+}
+function syncWebSockets(symbols){
+ const unique=Array.from(new Set(symbols)).sort(),signature=unique.join(',');
+ if(signature===wsTargetSignature&&wsSockets.length)return;
+ wsTargetSignature=signature;wsGeneration++;const generation=wsGeneration;
+ wsSockets.forEach(x=>{try{x.close()}catch(e){}});wsSockets=[];
+ if(!wsRunning||!unique.length)return;
+ for(let i=0;i<unique.length;i+=100)connectShard(unique.slice(i,i+100),generation,Math.floor(i/100));
+ log('WebSocket subscriptions requested: '+unique.length+' coins across 8 timeframes.');
+}
+function monitoredSymbols(){
+ const set=new Set(matured.map(x=>x.symbol));Object.keys(qualified).forEach(x=>set.add(x));return Array.from(set);
+}
+async function bootstrapSymbol(coin){
+ const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
+ const values={},emas={},hits=[],errors=[];
+ for(const tf of TIMEFRAMES){
+  try{const r=await bootstrapTimeframe(coin.symbol,tf,period,threshold);values[tf.key]=r.value;if(r.ema)emas[tf.key]=r.ema;r.crosses.forEach(h=>hits.push({...h,tfKey:tf.key}))}
+  catch(e){values[tf.key]=null;errors.push(tf.label+': '+e.message)}
+ }
+ latestValues[coin.symbol]={values,emas,errors,updatedAt:Date.now()};
+ if(admit(coin.symbol,hits)){const q=qualified[coin.symbol];log('ADMITTED '+coin.symbol+' · REST catch-up found a new completed-candle cross on '+q.triggerTf)}
+}
+async function refreshUniverseAndFeeds(){
+ if(refreshRunning)return;refreshRunning=true;scanRunning=true;$('scanBtn').disabled=true;const started=Date.now();
+ try{
+  pruneQualified();await buildMaturedUniverse();
+  const map=new Map(matured.map(x=>[x.symbol,x]));
+  Object.keys(qualified).forEach(symbol=>{if(!map.has(symbol))map.set(symbol,{symbol,retained:true,change:null,volume:null})});
+  const list=Array.from(map.values()),missing=list.filter(c=>TIMEFRAMES.some(tf=>!candleCache[c.symbol+'|'+tf.key]));
+  const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));
+  $('scanStatus').textContent='Initializing '+missing.length+' new coins from REST history; live updates use WebSocket.';
+  let done=0;
+  await pool(missing,workers,async coin=>{await bootstrapSymbol(coin);done++;$('scanStatus').textContent='Initial history '+done+'/'+missing.length+' coins · '+requestFailures+' REST failures.'});
+  saveState();renderQualified();renderDiagnostic([]);
+  syncWebSockets(monitoredSymbols());lastScanAt=Date.now();
+  $('scanStatus').textContent='WebSocket live feed · '+list.length+' coins × 8 timeframes · '+missing.length+' initialized · '+requestFailures+' REST failures · refreshed '+new Date().toLocaleTimeString()+'.';
+  socketStatus();log('Feed initialized: '+list.length+' coins monitored on live WebSocket.');
+ }catch(e){log('FEED ERROR: '+e.message);setStatus('Error',false)}
+ finally{refreshRunning=false;scanRunning=false;$('scanBtn').disabled=false;if(autoRunning)scheduleUniverseRefresh()}
+}
+function scheduleUniverseRefresh(){
+ if(!autoRunning)return;const seconds=Math.max(15,Math.min(3600,Number($('scanInterval').value)||60));
+ clearTimeout(scanTimer);scanTimer=setTimeout(()=>refreshUniverseAndFeeds(),seconds*1000);
+}
+function startOnce(){wsRunning=true;if(!refreshRunning)refreshUniverseAndFeeds()}
+function startAuto(){
+ if(autoRunning)return;autoRunning=true;wsRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;
+ log('Live WebSocket monitoring and periodic market-universe refresh started.');if(!refreshRunning)refreshUniverseAndFeeds();
+}
+function stopAuto(){
+ autoRunning=false;wsRunning=false;clearTimeout(scanTimer);scanTimer=null;wsGeneration++;
+ wsSockets.forEach(x=>{try{x.close()}catch(e){}});wsSockets=[];wsTargetSignature='';
+ $('startBtn').disabled=false;$('stopBtn').disabled=true;setStatus('Stopped',false);
+ log('WebSocket monitoring stopped. Existing 24-hour admissions remain saved.');
 }
 function pruneQualified(){const now=Date.now();let changed=false;for(const [symbol,item] of Object.entries(qualified)){if(now>=Number(item.expiresAt)){delete qualified[symbol];changed=true}}if(changed)saveState()}
 function admit(symbol,hits){
