@@ -164,6 +164,7 @@ function handleClosedKline(symbol,tf,close,time){
 }
 function handleWebSocketMessage(raw){
  let msg;try{msg=JSON.parse(raw)}catch(e){return}
+ if(msg&&msg.code){log('WebSocket error '+msg.code+': '+msg.msg);return}
  const data=msg.data||msg,k=data.k;if(!k||!k.x)return;
  const tf=TIMEFRAMES.find(t=>t.interval===k.i);if(!tf)return;
  const symbol=String(k.s||data.s||'').toUpperCase(),close=Number(k.c),time=Number(k.T);
