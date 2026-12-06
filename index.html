@@ -20,7 +20,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 </head>
 <body><main>
 <div class="top"><h1>EMA Scanner · RSI Qualified Universe</h1><span class="status"><i class="dot" id="liveDot"></i><span id="statusText">Stopped</span></span></div>
-<p class="sub">Binance USDⓈ-M USDT perpetuals · RSI(14) crossing monitor · No trading · No API key required</p>
+<p class="sub">Binance USDⓈ-M USDT perpetuals · Live WebSocket RSI/EMA monitor · No trading · No API key required</p>
 
 <section class="panel">
 <h2>Stage 1 · Matured market universe</h2>
@@ -32,11 +32,11 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="field"><label for="minVolume">MIN 24H QUOTE VOLUME (USDT)</label><input id="minVolume" type="number" min="0" step="100000" value="2000000"></div>
  <div class="field"><label for="rsiPeriod">RSI PERIOD</label><input id="rsiPeriod" type="number" min="2" max="100" value="14"></div>
  <div class="field"><label for="rsiThreshold">RSI CROSS THRESHOLD</label><input id="rsiThreshold" type="number" min="1" max="99" step="0.5" value="80"></div>
- <div class="field"><label for="scanInterval">AUTO SCAN INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="900" step="15" value="60"></div>
+ <div class="field"><label for="scanInterval">UNIVERSE REFRESH INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="3600" step="15" value="60"></div>
  <div class="field"><label for="concurrentWorkers">CONCURRENT WORKERS</label><input id="concurrentWorkers" type="number" min="1" max="20" step="1" value="8"></div>
 </div>
-<div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately.</div>
-<div class="actions"><button id="scanBtn">Scan once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
+<div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately. Concurrent workers control initial REST candle-history loading only; live monitoring is handled by WebSocket subscriptions.</div>
+<div class="actions"><button id="scanBtn">Connect / refresh once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
 </section>
 
 <section class="panel">
@@ -48,7 +48,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="metric"><small>RSI-qualified coins</small><strong id="qualifiedCount">0</strong></div>
 </div>
 <div class="note" id="universeStatus" style="margin-top:9px">Universe has not been built yet.</div>
-<div class="note" id="scanStatus" style="margin-top:5px">RSI values are calculated from completed candles only. A crossing means the previous completed candle RSI was at or below the threshold and the latest qualifying candle RSI is above it.</div>
+<div class="note" id="scanStatus" style="margin-top:5px">RSI and EMA update from Binance WebSocket kline streams. Admission occurs as soon as a candle closes above the threshold after the previous completed candle was at or below it. REST is used for market discovery and initial candle history.</div>
 </section>
 
 <section class="panel">
@@ -64,7 +64,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 </section>
 
 <section class="panel"><h2>Activity log</h2><div class="log" id="log"></div></section>
-<div class="note">Data source: Binance public USDⓈ-M Futures REST endpoints. RSI is Wilder RSI(14) by default. Only completed candles are used. Qualified coins and processed candle timestamps are saved in this browser's local storage so a page refresh does not reset an active 24-hour admission.</div>
+<div class="note">Data source: Binance USDⓈ-M Futures WebSocket for live kline updates; REST is used for market discovery and initial candle history. RSI uses Wilder smoothing. Only completed candles trigger admission. Qualified coins and processed candle timestamps are saved in this browser's local storage.</div>
 </main>
 <script>
 'use strict';
@@ -73,7 +73,7 @@ const TIMEFRAMES=[{key:'1m',label:'1m',interval:'1m'},{key:'3m',label:'3m',inter
 const $=id=>document.getElementById(id);
 const STORE_QUAL='emaRsiQualifiedUniverseV1';
 const STORE_PROCESSED='emaRsiProcessedCandlesV1';
-let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},scanRunning=false,autoRunning=false,scanTimer=null,lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
+let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},candleCache={},recoveringKeys=new Set(),scanRunning=false,autoRunning=false,wsRunning=false,refreshRunning=false,scanTimer=null,wsSockets=[],wsGeneration=0,wsTargetSignature='',lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
 function log(s){const el=document.createElement('div');el.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(el)}
@@ -129,25 +129,127 @@ function rsiSeries(closes,period){
  for(let i=period+1;i<closes.length;i++){const diff=closes[i]-closes[i-1],g=diff>0?diff:0,l=diff<0?-diff:0;avgGain=((avgGain*(period-1))+g)/period;avgLoss=((avgLoss*(period-1))+l)/period;out[i]=calc()}
  return out;
 }
-async function readTimeframe(symbol,tf,period,threshold){
+
+async function bootstrapTimeframe(symbol,tf,period,threshold){
  const key=symbol+'|'+tf.key;
  const klines=await getJson(API+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf.interval+'&limit=100');
  if(!Array.isArray(klines)||klines.length<period+2)throw new Error('Insufficient candles for '+tf.label);
  const closed=klines.filter(k=>Number(k[6])<=Date.now());
  if(closed.length<period+2)throw new Error('Insufficient completed candles for '+tf.label);
  const closes=closed.map(k=>Number(k[4])),times=closed.map(k=>Number(k[6]));
- const values=rsiSeries(closes,period),latestIndex=values.length-1,current=values[latestIndex],previous=values[latestIndex-1];
- const ema=TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null;
+ const values=rsiSeries(closes,period),idx=values.length-1,current=values[idx],previous=values[idx-1];
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
- const lastDone=Number(processed[key]||0);
- let crosses=[];
- const nextIndex=lastDone?times.findIndex(t=>t>lastDone):-1;
- const firstIndex=lastDone?(nextIndex<0?latestIndex+1:Math.max(period+1,nextIndex)):latestIndex;
- if(firstIndex>=0&&firstIndex<=latestIndex){
-  for(let i=firstIndex;i<=latestIndex;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}
+ const lastDone=Number(processed[key]||0),crosses=[];
+ if(lastDone){const next=times.findIndex(t=>t>lastDone),first=next<0?idx+1:Math.max(period+1,next);for(let i=first;i<=idx;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}}
+ processed[key]=times[idx];candleCache[key]={closes:closes.slice(-100),times:times.slice(-100)};
+ return {value:current,previous,crosses,candleCloseTime:times[idx],ema:TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null};
+}
+function handleClosedKline(symbol,tf,close,time){
+ const key=symbol+'|'+tf.key,cache=candleCache[key];if(!cache)return false;
+ const last=cache.times[cache.times.length-1],ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
+ if(time<=last||time-last>ms*1.5)return false;
+ cache.closes.push(close);cache.times.push(time);if(cache.closes.length>100){cache.closes.shift();cache.times.shift()}
+ const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
+ const vals=rsiSeries(cache.closes,period),i=vals.length-1,current=vals[i],previous=vals[i-1];if(!Number.isFinite(current)||!Number.isFinite(previous))return false;
+ processed[key]=time;
+ const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=current;
+ if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key))row.emas[tf.key]=emaSnapshot(cache.closes);
+ row.updatedAt=Date.now();row.errors=(row.errors||[]).filter(e=>!e.startsWith(tf.label+':'));latestValues[symbol]=row;
+ if(previous<=threshold&&current>threshold){
+  const hit={tf:tf.label,rsi:current,previousRsi:previous,candleCloseTime:time};
+  if(admit(symbol,[hit])){const q=qualified[symbol];log('ADMITTED '+symbol+' · RSI crossed '+threshold+' on '+tf.label+' (RSI '+nfmt(current,1)+') · retention until '+new Date(q.expiresAt).toLocaleTimeString());renderQualified()}
+  renderDiagnostic([{symbol,tfKey:tf.key,tf:tf.label,rsi:current}]);
+ }else{if(qualified[symbol])renderQualified();renderDiagnostic([])}
+ return true;
+}
+function handleWebSocketMessage(raw){
+ let msg;try{msg=JSON.parse(raw)}catch(e){return}
+ if(msg&&msg.code){log('WebSocket error '+msg.code+': '+msg.msg);return}
+ const data=msg.data||msg,k=data.k;if(!k||!k.x)return;
+ const tf=TIMEFRAMES.find(t=>t.interval===k.i);if(!tf)return;
+ const symbol=String(k.s||data.s||'').toUpperCase(),close=Number(k.c),time=Number(k.T);
+ if(!symbol||!Number.isFinite(close)||!Number.isFinite(time))return;
+ const key=symbol+'|'+tf.key,cache=candleCache[key],last=cache?.times?.[cache.times.length-1];
+ const ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
+ if(!cache||time-last>ms*1.5){
+  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>{saveState();recoveringKeys.delete(key)})}
+  return;
  }
- processed[key]=times[latestIndex];
- return {value:current,previous,crosses,candleCloseTime:times[latestIndex],ema};
+ if(handleClosedKline(symbol,tf,close,time))saveState();
+}
+function handleSocketMessage(raw){handleWebSocketMessage(raw)}
+function socketStatus(){
+ const open=wsSockets.filter(x=>x.readyState===WebSocket.OPEN).length;
+ setStatus(open?'WebSocket live '+open+'/'+wsSockets.length:'Connecting WebSocket',open>0);
+}
+function connectShard(symbols,generation,index){
+ if(!wsRunning||generation!==wsGeneration)return;
+ wsSockets=wsSockets.filter(x=>x.readyState===WebSocket.OPEN||x.readyState===WebSocket.CONNECTING);const socket=new WebSocket('wss://fstream.binance.com/market/stream');wsSockets.push(socket);
+ socket.onopen=()=>{
+  if(generation!==wsGeneration){socket.close();return}
+  const streams=[];symbols.forEach(sym=>TIMEFRAMES.forEach(tf=>streams.push(sym.toLowerCase()+'@kline_'+tf.interval)));
+  let offset=0;
+  const send=()=>{if(generation!==wsGeneration||socket.readyState!==WebSocket.OPEN)return;if(offset>=streams.length)return;socket.send(JSON.stringify({method:'SUBSCRIBE',params:streams.slice(offset,offset+64),id:index*1000+Math.floor(offset/64)+1}));offset+=64;if(offset<streams.length)setTimeout(send,250)};
+  send();log('WebSocket connection '+(index+1)+' open for '+symbols.length+' coins.');socketStatus();
+ };
+ socket.onmessage=e=>handleSocketMessage(e.data);
+ socket.onerror=()=>{try{socket.close()}catch(e){}};
+ socket.onclose=()=>{if(generation!==wsGeneration||!wsRunning)return;socketStatus();setTimeout(()=>{if(wsRunning&&generation===wsGeneration)connectShard(symbols,generation,index)},3000)};
+}
+function syncWebSockets(symbols){
+ const unique=Array.from(new Set(symbols)).sort(),signature=unique.join(',');
+ if(signature===wsTargetSignature&&wsSockets.length)return;
+ wsTargetSignature=signature;wsGeneration++;const generation=wsGeneration;
+ wsSockets.forEach(x=>{try{x.close()}catch(e){}});wsSockets=[];
+ if(!wsRunning||!unique.length)return;
+ for(let i=0;i<unique.length;i+=100)connectShard(unique.slice(i,i+100),generation,Math.floor(i/100));
+ log('WebSocket subscriptions requested: '+unique.length+' coins across 8 timeframes.');
+}
+function monitoredSymbols(){
+ const set=new Set(matured.map(x=>x.symbol));Object.keys(qualified).forEach(x=>set.add(x));return Array.from(set);
+}
+async function bootstrapSymbol(coin){
+ const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
+ const values={},emas={},hits=[],errors=[];
+ for(const tf of TIMEFRAMES){
+  try{const r=await bootstrapTimeframe(coin.symbol,tf,period,threshold);values[tf.key]=r.value;if(r.ema)emas[tf.key]=r.ema;r.crosses.forEach(h=>hits.push({...h,tfKey:tf.key}))}
+  catch(e){values[tf.key]=null;errors.push(tf.label+': '+e.message)}
+ }
+ latestValues[coin.symbol]={values,emas,errors,updatedAt:Date.now()};
+ if(admit(coin.symbol,hits)){const q=qualified[coin.symbol];log('ADMITTED '+coin.symbol+' · REST catch-up found a new completed-candle cross on '+q.triggerTf)}
+}
+async function refreshUniverseAndFeeds(){
+ if(refreshRunning)return;refreshRunning=true;scanRunning=true;$('scanBtn').disabled=true;const started=Date.now();
+ try{
+  pruneQualified();await buildMaturedUniverse();
+  const map=new Map(matured.map(x=>[x.symbol,x]));
+  Object.keys(qualified).forEach(symbol=>{if(!map.has(symbol))map.set(symbol,{symbol,retained:true,change:null,volume:null})});
+  const list=Array.from(map.values()),missing=list.filter(c=>TIMEFRAMES.some(tf=>!candleCache[c.symbol+'|'+tf.key]));
+  const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));
+  $('scanStatus').textContent='Initializing '+missing.length+' new coins from REST history; live updates use WebSocket.';
+  let done=0;
+  await pool(missing,workers,async coin=>{await bootstrapSymbol(coin);done++;$('scanStatus').textContent='Initial history '+done+'/'+missing.length+' coins · '+requestFailures+' REST failures.'});
+  saveState();renderQualified();renderDiagnostic([]);
+  syncWebSockets(monitoredSymbols());lastScanAt=Date.now();
+  $('scanStatus').textContent='WebSocket live feed · '+list.length+' coins × 8 timeframes · '+missing.length+' initialized · '+requestFailures+' REST failures · refreshed '+new Date().toLocaleTimeString()+'.';
+  socketStatus();log('Feed initialized: '+list.length+' coins monitored on live WebSocket.');
+ }catch(e){log('FEED ERROR: '+e.message);setStatus('Error',false)}
+ finally{refreshRunning=false;scanRunning=false;$('scanBtn').disabled=false;if(autoRunning)scheduleUniverseRefresh()}
+}
+function scheduleUniverseRefresh(){
+ if(!autoRunning)return;const seconds=Math.max(15,Math.min(3600,Number($('scanInterval').value)||60));
+ clearTimeout(scanTimer);scanTimer=setTimeout(()=>refreshUniverseAndFeeds(),seconds*1000);
+}
+function startOnce(){wsRunning=true;$('stopBtn').disabled=false;if(!refreshRunning)refreshUniverseAndFeeds()}
+function startAuto(){
+ if(autoRunning)return;autoRunning=true;wsRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;
+ log('Live WebSocket monitoring and periodic market-universe refresh started.');if(!refreshRunning)refreshUniverseAndFeeds();
+}
+function stopAuto(){
+ autoRunning=false;wsRunning=false;clearTimeout(scanTimer);scanTimer=null;wsGeneration++;
+ wsSockets.forEach(x=>{try{x.close()}catch(e){}});wsSockets=[];wsTargetSignature='';
+ $('startBtn').disabled=false;$('stopBtn').disabled=true;setStatus('Stopped',false);
+ log('WebSocket monitoring stopped. Existing 24-hour admissions remain saved.');
 }
 function pruneQualified(){const now=Date.now();let changed=false;for(const [symbol,item] of Object.entries(qualified)){if(now>=Number(item.expiresAt)){delete qualified[symbol];changed=true}}if(changed)saveState()}
 function admit(symbol,hits){
@@ -169,34 +271,8 @@ function renderDiagnostic(newHits){
  const hitsBySymbol=new Map();newHits.forEach(h=>{if(!hitsBySymbol.has(h.symbol))hitsBySymbol.set(h.symbol,new Set());hitsBySymbol.get(h.symbol).add(h.tfKey)});
  $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+emaCell(row.emas?.[tf.key])+'</td>').join('')+'<td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="17" class="muted">No coins in the matured universe under the current selection.</td></tr>';
 }
-async function scanOnce(){
- if(scanRunning)return;scanRunning=true;$('scanBtn').disabled=true;const started=Date.now();const newHits=[];
- try{
-  pruneQualified();
-  await buildMaturedUniverse();
-  const scanSymbols=new Map(matured.map(x=>[x.symbol,x]));
-  for(const symbol of Object.keys(qualified)){if(!scanSymbols.has(symbol))scanSymbols.set(symbol,{symbol,change:null,volume:null,retained:true})}
-  const list=Array.from(scanSymbols.values()),period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
-  let done=0,admittedNow=0;
-  const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));
-  $('scanStatus').textContent='Scanning RSI across '+list.length+' coins × 8 timeframes using '+workers+' concurrent workers. Request pacing is enabled to respect Binance limits.';
-  await pool(list,workers,async coin=>{
-   const vals={},emas={},hits=[],errors=[];
-   for(const tf of TIMEFRAMES){try{const result=await readTimeframe(coin.symbol,tf,period,threshold);vals[tf.key]=result.value;if(result.ema)emas[tf.key]=result.ema;result.crosses.forEach(hit=>hits.push(hit));}catch(e){errors.push(tf.label+': '+e.message);vals[tf.key]=null}}
-   latestValues[coin.symbol]={values:vals,emas,errors,updatedAt:Date.now()};
-   const admitted=admit(coin.symbol,hits);if(admitted){admittedNow++;const q=qualified[coin.symbol];hits.forEach(h=>newHits.push({symbol:coin.symbol,tfKey:TIMEFRAMES.find(t=>t.label===h.tf)?.key,tf:h.tf,rsi:h.rsi}));log('ADMITTED '+coin.symbol+' · RSI crossed 80 on '+q.triggerTf+' (RSI '+nfmt(q.triggerRsi,1)+') · retention until '+new Date(q.expiresAt).toLocaleTimeString())}
-   done++;if(done%10===0||done===list.length)$('scanStatus').textContent='RSI scan progress: '+done+'/'+list.length+' coins · '+admittedNow+' newly admitted · '+requestFailures+' request failures.';
-  });
-  saveState();lastScanAt=Date.now();renderQualified();renderDiagnostic(newHits);
-  $('scanStatus').textContent='Completed '+list.length+' coins × 8 timeframes using '+workers+' workers in '+((Date.now()-started)/1000).toFixed(1)+'s · '+admittedNow+' new admissions · '+Object.keys(qualified).length+' currently retained · '+requestFailures+' request failures. Last scan '+new Date(lastScanAt).toLocaleTimeString()+'.';
-  log('Scan complete: '+list.length+' coins checked across 8 timeframes; '+admittedNow+' newly admitted; '+Object.keys(qualified).length+' active 24h admissions.');setStatus(autoRunning?'Auto scanning':'Ready',autoRunning);
- }catch(e){log('SCAN ERROR: '+e.message);setStatus('Error',false)}finally{scanRunning=false;$('scanBtn').disabled=false;if(autoRunning)scheduleNext()}
-}
-function scheduleNext(){if(!autoRunning)return;const seconds=Math.max(15,Math.min(900,Number($('scanInterval').value)||60));clearTimeout(scanTimer);scanTimer=setTimeout(()=>scanOnce(),seconds*1000)}
-function startAuto(){if(autoRunning)return;autoRunning=true;$('startBtn').disabled=true;$('stopBtn').disabled=false;setStatus('Auto scanning',true);log('Continuous RSI universe scanning started.');if(!scanRunning)scanOnce()}
-function stopAuto(){autoRunning=false;clearTimeout(scanTimer);scanTimer=null;$('startBtn').disabled=false;$('stopBtn').disabled=true;setStatus('Stopped',false);log('Continuous scanning stopped. Current 24h admissions remain saved.')}
 $('universeMode').addEventListener('change',syncUniverseMode);
-$('scanBtn').addEventListener('click',scanOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
+$('scanBtn').addEventListener('click',startOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
 setInterval(()=>{if(Object.keys(qualified).length)renderQualified()},1000);
 syncUniverseMode();pruneQualified();renderQualified();$('qualifiedCount').textContent=Object.keys(qualified).length;
 if(Object.keys(qualified).length)log('Restored '+Object.keys(qualified).length+' unexpired qualified coins from this browser.');
