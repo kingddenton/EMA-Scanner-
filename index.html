@@ -120,10 +120,11 @@ function emaSnapshot(closes){
 }
 function emaFmt(v){return Number(v).toPrecision(6)}
 function emaSeries(values,period){
- const out=new Array(values.length).fill(null);if(values.length<period)return out;
- let seed=0;for(let i=0;i<period;i++){if(!Number.isFinite(values[i]))return out;seed+=values[i]}
- let value=seed/period;out[period-1]=value;const alpha=2/(period+1);
- for(let i=period;i<values.length;i++){if(!Number.isFinite(values[i]))continue;value=values[i]*alpha+value*(1-alpha);out[i]=value}
+ const out=new Array(values.length).fill(null);
+ let start=values.findIndex(Number.isFinite);if(start<0||values.length-start<period)return out;
+ let seed=0;for(let i=start;i<start+period;i++){if(!Number.isFinite(values[i]))return out;seed+=values[i]}
+ let value=seed/period;out[start+period-1]=value;const alpha=2/(period+1);
+ for(let i=start+period;i<values.length;i++){if(!Number.isFinite(values[i]))continue;value=values[i]*alpha+value*(1-alpha);out[i]=value}
  return out;
 }
 function macdSnapshot(closes){
