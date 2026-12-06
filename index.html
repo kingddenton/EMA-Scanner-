@@ -36,7 +36,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="field"><label for="concurrentWorkers">CONCURRENT WORKERS</label><input id="concurrentWorkers" type="number" min="1" max="20" step="1" value="8"></div>
 </div>
 <div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately. Concurrent workers control initial REST candle-history loading only; live monitoring is handled by WebSocket subscriptions.</div>
-<div class="actions"><button id="saveSettingsBtn" class="secondary" type="button">Save settings</button><button id="scanBtn">Connect / refresh once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
+<div class="actions"><button id="saveSettingsBtn" class="secondary" type="button">Save settings</button><button id="resetBtn" class="secondary" type="button">Reset</button><button id="scanBtn">Connect / refresh once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
 </section>
 
 <section class="panel">
@@ -89,6 +89,16 @@ function restoreSettings(){
 
 function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
 function log(s){const el=document.createElement('div');el.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(el)}
+function resetMonitoringState(){
+ if(refreshRunning){log('Reset is unavailable while a universe refresh is in progress. Please try again when the scan finishes.');return}
+ matured=[];qualified={};latestValues={};candleCache={};rollingVolumeBySymbol=new Map();oiBySymbol={};
+ // Keep processed candle timestamps so old candles cannot be replayed as fresh RSI crossings.
+ saveState();$('maturedCount').textContent='0';$('qualifiedCount').textContent='0';
+ $('allContracts').textContent='—';$('volumePassed').textContent='—';
+ $('universeStatus').textContent='Monitoring state reset. Run a scan to rebuild the matured universe.';
+ $('scanStatus').textContent='Waiting for the next scan. Existing WebSocket monitoring remains active.';
+ renderQualified();renderDiagnostic([]);log('Reset complete: matured universe, qualified entries, diagnostic values, rolling-volume cache, OI readings and 24-hour admission timers cleared. Saved settings and WebSocket monitoring were preserved.');
+ }
 function setStatus(s,live){$('statusText').textContent=s;$('liveDot').className=live?'dot live':'dot'}
 function nfmt(n,d=2){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function wait(ms){return new Promise(r=>setTimeout(r,ms))}
@@ -375,7 +385,7 @@ function renderDiagnostic(newHits){
  const hitsBySymbol=new Map();newHits.forEach(h=>{if(!hitsBySymbol.has(h.symbol))hitsBySymbol.set(h.symbol,new Set());hitsBySymbol.get(h.symbol).add(h.tfKey)});
  $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td><td>'+oiCell(coin.symbol)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+emaCell(row.emas?.[tf.key])+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+macdCell(row.macds?.[tf.key])+'</td>').join('')+'<td>'+volumeCell(rollingQuoteVolume(coin.symbol,5))+'</td><td>'+volumeCell(rollingQuoteVolume(coin.symbol,15))+'</td><td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="23" class="muted">No coins in the matured universe under the current selection.</td></tr>';
 }
-$('saveSettingsBtn').addEventListener('click',saveSettings);
+$('saveSettingsBtn').addEventListener('click',saveSettings);$('resetBtn').addEventListener('click',resetMonitoringState);
 $('universeMode').addEventListener('change',syncUniverseMode);
 $('scanBtn').addEventListener('click',startOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
 setInterval(()=>{if(Object.keys(qualified).length)renderQualified();if(matured.length)renderDiagnostic([])},1000);
