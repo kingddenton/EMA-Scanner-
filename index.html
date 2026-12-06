@@ -178,8 +178,8 @@ async function scanOnce(){
   for(const symbol of Object.keys(qualified)){if(!scanSymbols.has(symbol))scanSymbols.set(symbol,{symbol,change:null,volume:null,retained:true})}
   const list=Array.from(scanSymbols.values()),period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
   let done=0,admittedNow=0;
-  $('scanStatus').textContent='Scanning RSI across '+list.length+' coins × 8 timeframes using '+workers+' concurrent workers. Request pacing is enabled to respect Binance limits.';
   const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));
+  $('scanStatus').textContent='Scanning RSI across '+list.length+' coins × 8 timeframes using '+workers+' concurrent workers. Request pacing is enabled to respect Binance limits.';
   await pool(list,workers,async coin=>{
    const vals={},emas={},hits=[],errors=[];
    for(const tf of TIMEFRAMES){try{const result=await readTimeframe(coin.symbol,tf,period,threshold);vals[tf.key]=result.value;if(result.ema)emas[tf.key]=result.ema;result.crosses.forEach(hit=>hits.push(hit));}catch(e){errors.push(tf.label+': '+e.message);vals[tf.key]=null}}
