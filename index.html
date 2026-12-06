@@ -260,6 +260,26 @@ function volumeCell(value){
  if(value===null||!Number.isFinite(value))return '<span class="muted">Loading</span>';
  return '<span class="note">'+nfmt(value,0)+'</span>';
 }
+function oiCell(symbol){
+ const item=oiBySymbol[symbol];if(!item||!Number.isFinite(item.changePct))return '<span class="muted">'+(item?.error?'Unavailable':'Loading')+'</span>';
+ const cls=item.changePct>0?'green':item.changePct<0?'red':'muted';
+ return '<span class="'+cls+'">'+(item.changePct>0?'+':'')+nfmt(item.changePct,2)+'%</span>';
+}
+async function fetchOiChange(symbol){
+ const now=Date.now(),existing=oiBySymbol[symbol];if(existing&&now-Number(existing.attemptedAt||0)<5*60*1000)return;
+ oiBySymbol[symbol]={...(existing||{}),attemptedAt:now};
+ try{
+  const rows=await getJson(API+'/futures/data/openInterestHist?symbol='+encodeURIComponent(symbol)+'&period=5m&limit=300');
+  if(!Array.isArray(rows)||rows.length<2)throw new Error('Insufficient OI history');
+  const points=rows.map(x=>({time:Number(x.timestamp),value:Number(x.sumOpenInterestValue)})).filter(x=>Number.isFinite(x.time)&&Number.isFinite(x.value)&&x.value>0).sort((a,b)=>a.time-b.time);
+  if(points.length<2)throw new Error('OI value history unavailable');
+  const latest=points[points.length-1],target=latest.time-24*60*60*1000;let baseline=null,bestGap=Infinity;
+  for(const point of points){const gap=Math.abs(point.time-target);if(gap<bestGap){bestGap=gap;baseline=point}}
+  if(!baseline||bestGap>5*60*1000)throw new Error('No OI baseline close to 24 hours ago');
+  oiBySymbol[symbol]={changePct:(latest.value/baseline.value-1)*100,currentValue:latest.value,previousValue:baseline.value,currentTime:latest.time,previousTime:baseline.time,attemptedAt:now,updatedAt:Date.now(),error:null};
+ }catch(e){oiBySymbol[symbol]={...(oiBySymbol[symbol]||{}),attemptedAt:now,error:e.message}}
+}
+async function refreshOiData(symbols,workers){await pool(symbols,workers,async symbol=>fetchOiChange(symbol))}
 function handleSocketMessage(raw){handleWebSocketMessage(raw)}
 function socketStatus(){
  const open=wsSockets.filter(x=>x.readyState===WebSocket.OPEN).length;
@@ -312,6 +332,7 @@ async function refreshUniverseAndFeeds(){
   $('scanStatus').textContent='Initializing '+missing.length+' new coins from REST history; live updates use WebSocket.';
   let done=0;
   await pool(missing,workers,async coin=>{await bootstrapSymbol(coin);done++;$('scanStatus').textContent='Initial history '+done+'/'+missing.length+' coins · '+requestFailures+' REST failures.'});
+   await refreshOiData(list.map(x=>x.symbol),workers);
   saveState();renderQualified();renderDiagnostic([]);
   syncWebSockets(monitoredSymbols());lastScanAt=Date.now();
   $('scanStatus').textContent='WebSocket live feed · '+list.length+' coins × 8 timeframes · '+missing.length+' initialized · '+requestFailures+' REST failures · refreshed '+new Date().toLocaleTimeString()+'.';
