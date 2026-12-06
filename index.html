@@ -33,6 +33,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="field"><label for="rsiPeriod">RSI PERIOD</label><input id="rsiPeriod" type="number" min="2" max="100" value="14"></div>
  <div class="field"><label for="rsiThreshold">RSI CROSS THRESHOLD</label><input id="rsiThreshold" type="number" min="1" max="99" step="0.5" value="80"></div>
  <div class="field"><label for="scanInterval">AUTO SCAN INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="900" step="15" value="60"></div>
+ <div class="field"><label for="concurrentWorkers">CONCURRENT WORKERS</label><input id="concurrentWorkers" type="number" min="1" max="20" step="1" value="8"></div>
 </div>
 <div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately.</div>
 <div class="actions"><button id="scanBtn">Scan once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
@@ -161,8 +162,8 @@ async function scanOnce(){
   for(const symbol of Object.keys(qualified)){if(!scanSymbols.has(symbol))scanSymbols.set(symbol,{symbol,change:null,volume:null,retained:true})}
   const list=Array.from(scanSymbols.values()),period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
   let done=0,admittedNow=0;
-  $('scanStatus').textContent='Scanning RSI across '+list.length+' coins × 8 timeframes. Request pacing is enabled to respect Binance limits.';
-  await pool(list,8,async coin=>{
+  $('scanStatus').textContent='Scanning RSI across '+list.length+' coins × 8 timeframes using '+workers+' concurrent workers. Request pacing is enabled to respect Binance limits.';
+  const workers=Math.max(1,Math.min(20,Math.floor(Number($('concurrentWorkers').value)||8)));\n  await pool(list,workers,async coin=>{
    const vals={},hits=[],errors=[];
    for(const tf of TIMEFRAMES){try{const result=await readTimeframe(coin.symbol,tf,period,threshold);vals[tf.key]=result.value;result.crosses.forEach(hit=>hits.push(hit));}catch(e){errors.push(tf.label+': '+e.message);vals[tf.key]=null}}
    latestValues[coin.symbol]={values:vals,errors,updatedAt:Date.now()};
@@ -170,7 +171,7 @@ async function scanOnce(){
    done++;if(done%10===0||done===list.length)$('scanStatus').textContent='RSI scan progress: '+done+'/'+list.length+' coins · '+admittedNow+' newly admitted · '+requestFailures+' request failures.';
   });
   saveState();lastScanAt=Date.now();renderQualified();renderDiagnostic(newHits);
-  $('scanStatus').textContent='Completed '+list.length+' coins × 8 timeframes in '+((Date.now()-started)/1000).toFixed(1)+'s · '+admittedNow+' new admissions · '+Object.keys(qualified).length+' currently retained · '+requestFailures+' request failures. Last scan '+new Date(lastScanAt).toLocaleTimeString()+'.';
+  $('scanStatus').textContent='Completed '+list.length+' coins × 8 timeframes using '+workers+' workers in '+((Date.now()-started)/1000).toFixed(1)+'s · '+admittedNow+' new admissions · '+Object.keys(qualified).length+' currently retained · '+requestFailures+' request failures. Last scan '+new Date(lastScanAt).toLocaleTimeString()+'.';
   log('Scan complete: '+list.length+' coins checked across 8 timeframes; '+admittedNow+' newly admitted; '+Object.keys(qualified).length+' active 24h admissions.');setStatus(autoRunning?'Auto scanning':'Ready',autoRunning);
  }catch(e){log('SCAN ERROR: '+e.message);setStatus('Error',false)}finally{scanRunning=false;$('scanBtn').disabled=false;if(autoRunning)scheduleNext()}
 }
