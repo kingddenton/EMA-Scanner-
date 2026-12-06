@@ -20,7 +20,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 </head>
 <body><main>
 <div class="top"><h1>EMA Scanner · RSI Qualified Universe</h1><span class="status"><i class="dot" id="liveDot"></i><span id="statusText">Stopped</span></span></div>
-<p class="sub">Binance USDⓈ-M USDT perpetuals · RSI(14) crossing monitor · No trading · No API key required</p>
+<p class="sub">Binance USDⓈ-M USDT perpetuals · Live WebSocket RSI/EMA monitor · No trading · No API key required</p>
 
 <section class="panel">
 <h2>Stage 1 · Matured market universe</h2>
@@ -32,11 +32,11 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="field"><label for="minVolume">MIN 24H QUOTE VOLUME (USDT)</label><input id="minVolume" type="number" min="0" step="100000" value="2000000"></div>
  <div class="field"><label for="rsiPeriod">RSI PERIOD</label><input id="rsiPeriod" type="number" min="2" max="100" value="14"></div>
  <div class="field"><label for="rsiThreshold">RSI CROSS THRESHOLD</label><input id="rsiThreshold" type="number" min="1" max="99" step="0.5" value="80"></div>
- <div class="field"><label for="scanInterval">AUTO SCAN INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="900" step="15" value="60"></div>
+ <div class="field"><label for="scanInterval">UNIVERSE REFRESH INTERVAL (SECONDS)</label><input id="scanInterval" type="number" min="15" max="3600" step="15" value="60"></div>
  <div class="field"><label for="concurrentWorkers">CONCURRENT WORKERS</label><input id="concurrentWorkers" type="number" min="1" max="20" step="1" value="8"></div>
 </div>
 <div class="note" style="margin-top:9px">Eligible market: actively trading Binance USDⓈ-M perpetual contracts quoted in USDT only; excludes COIN-M and USDC-margined contracts. The $2M minimum is applied before the 24H price-mover selection. Threshold mode includes all coins at or above +10% and at or below −10%. Top/Bottom mode ranks gainers and losers separately.</div>
-<div class="actions"><button id="scanBtn">Scan once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
+<div class="actions"><button id="scanBtn">Connect / refresh once</button><button id="startBtn">Start continuous scanning</button><button class="stop" id="stopBtn" disabled>Stop</button></div>
 </section>
 
 <section class="panel">
@@ -48,7 +48,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
  <div class="metric"><small>RSI-qualified coins</small><strong id="qualifiedCount">0</strong></div>
 </div>
 <div class="note" id="universeStatus" style="margin-top:9px">Universe has not been built yet.</div>
-<div class="note" id="scanStatus" style="margin-top:5px">RSI values are calculated from completed candles only. A crossing means the previous completed candle RSI was at or below the threshold and the latest qualifying candle RSI is above it.</div>
+<div class="note" id="scanStatus" style="margin-top:5px">RSI and EMA update from Binance WebSocket kline streams. Admission occurs as soon as a candle closes above the threshold after the previous completed candle was at or below it. REST is used for market discovery and initial candle history.</div>
 </section>
 
 <section class="panel">
@@ -64,7 +64,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 </section>
 
 <section class="panel"><h2>Activity log</h2><div class="log" id="log"></div></section>
-<div class="note">Data source: Binance public USDⓈ-M Futures REST endpoints. RSI is Wilder RSI(14) by default. Only completed candles are used. Qualified coins and processed candle timestamps are saved in this browser's local storage so a page refresh does not reset an active 24-hour admission.</div>
+<div class="note">Data source: Binance USDⓈ-M Futures WebSocket for live kline updates; REST is used for market discovery and initial candle history. RSI uses Wilder smoothing. Only completed candles trigger admission. Qualified coins and processed candle timestamps are saved in this browser's local storage.</div>
 </main>
 <script>
 'use strict';
