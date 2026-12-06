@@ -72,14 +72,14 @@ const TIMEFRAMES=[{key:'1m',label:'1m',interval:'1m'},{key:'3m',label:'3m',inter
 const $=id=>document.getElementById(id);
 const STORE_QUAL='emaRsiQualifiedUniverseV1';
 const STORE_PROCESSED='emaRsiProcessedCandlesV1';
-let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},scanRunning=false,autoRunning=false,scanTimer=null,lastRequestAt=0,requestFailures=0,lastScanAt=0;
+let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},scanRunning=false,autoRunning=false,scanTimer=null,lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
 function log(s){const el=document.createElement('div');el.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(el)}
 function setStatus(s,live){$('statusText').textContent=s;$('liveDot').className=live?'dot live':'dot'}
 function nfmt(n,d=2){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function wait(ms){return new Promise(r=>setTimeout(r,ms))}
-async function getJson(url){const gap=32;const delay=Math.max(0,gap-(Date.now()-lastRequestAt));if(delay)await wait(delay);lastRequestAt=Date.now();let lastError;for(let attempt=0;attempt<3;attempt++){try{const res=await fetch(url,{cache:'no-store'});if(res.status===429||res.status===418){const retry=Number(res.headers.get('Retry-After')||2);await wait(Math.max(2,retry)*1000);throw new Error('Binance rate limit HTTP '+res.status)}if(!res.ok)throw new Error('HTTP '+res.status);return await res.json()}catch(e){lastError=e;if(attempt<2)await wait(400*(attempt+1))}}requestFailures++;throw lastError||new Error('Request failed')}
+async function scheduleRequest(){const slot=requestSchedule.then(async()=>{const delay=Math.max(0,nextRequestAt-Date.now());if(delay)await wait(delay);lastRequestAt=Date.now();nextRequestAt=lastRequestAt+35});requestSchedule=slot.catch(()=>{});return slot}\nasync function getJson(url){let lastError;for(let attempt=0;attempt<3;attempt++){try{await scheduleRequest();const res=await fetch(url,{cache:'no-store'});if(res.status===429||res.status===418){const retry=Math.max(2,Number(res.headers.get('Retry-After')||2));nextRequestAt=Math.max(nextRequestAt,Date.now()+retry*1000);throw new Error('Binance rate limit HTTP '+res.status)}if(!res.ok)throw new Error('HTTP '+res.status);return await res.json()}catch(e){lastError=e;if(attempt<2)await wait(400*(attempt+1))}}requestFailures++;throw lastError||new Error('Request failed')}
 async function pool(items,workers,fn){let next=0;const count=Math.min(workers,items.length);await Promise.all(Array.from({length:count},async()=>{while(next<items.length){const item=items[next++];try{await fn(item)}catch(e){log('Failed '+(item.symbol||item)+': '+e.message)}}}))}
 function syncUniverseMode(){const top=$('universeMode').value==='topbottom';$('thresholdField').style.display=top?'none':'';$('topField').style.display=top?'':'none';$('bottomField').style.display=top?'':'none'}
 async function getExchangeSymbols(){if(exchangeSymbols)return exchangeSymbols;const info=await getJson(API+'/fapi/v1/exchangeInfo');exchangeSymbols=info.symbols.filter(s=>s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT').map(s=>s.symbol);return exchangeSymbols}
@@ -123,7 +123,7 @@ async function readTimeframe(symbol,tf,period,threshold){
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
  const lastDone=Number(processed[key]||0);
  let crosses=[];
- const firstIndex=lastDone?Math.max(period+1,times.findIndex(t=>t>lastDone)):latestIndex;
+ const nextIndex=lastDone?times.findIndex(t=>t>lastDone):-1;\n const firstIndex=lastDone?(nextIndex<0?latestIndex+1:Math.max(period+1,nextIndex)):latestIndex;
  if(firstIndex>=0&&firstIndex<=latestIndex){
   for(let i=firstIndex;i<=latestIndex;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}
  }
@@ -169,7 +169,7 @@ async function scanOnce(){
   });
   saveState();lastScanAt=Date.now();renderQualified();renderDiagnostic(newHits);
   $('scanStatus').textContent='Completed '+list.length+' coins × 8 timeframes in '+((Date.now()-started)/1000).toFixed(1)+'s · '+admittedNow+' new admissions · '+Object.keys(qualified).length+' currently retained · '+requestFailures+' request failures. Last scan '+new Date(lastScanAt).toLocaleTimeString()+'.';
-  log('Scan complete: '+list.length+' coins checked across 8 timeframes; '+admittedNow+' newly admitted; '+Object.keys(qualified).length+' active 24h admissions.');
+  log('Scan complete: '+list.length+' coins checked across 8 timeframes; '+admittedNow+' newly admitted; '+Object.keys(qualified).length+' active 24h admissions.');setStatus(autoRunning?'Auto scanning':'Ready',autoRunning);
  }catch(e){log('SCAN ERROR: '+e.message);setStatus('Error',false)}finally{scanRunning=false;$('scanBtn').disabled=false;if(autoRunning)scheduleNext()}
 }
 function scheduleNext(){if(!autoRunning)return;const seconds=Math.max(15,Math.min(900,Number($('scanInterval').value)||60));clearTimeout(scanTimer);scanTimer=setTimeout(()=>scanOnce(),seconds*1000)}
@@ -177,7 +177,7 @@ function startAuto(){if(autoRunning)return;autoRunning=true;$('startBtn').disabl
 function stopAuto(){autoRunning=false;clearTimeout(scanTimer);scanTimer=null;$('startBtn').disabled=false;$('stopBtn').disabled=true;setStatus('Stopped',false);log('Continuous scanning stopped. Current 24h admissions remain saved.')}
 $('universeMode').addEventListener('change',syncUniverseMode);
 $('scanBtn').addEventListener('click',scanOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
-setInterval(()=>{if(Object.keys(qualified).length){renderQualified();saveState()}},1000);
+setInterval(()=>{if(Object.keys(qualified).length)renderQualified()},1000);
 syncUniverseMode();pruneQualified();renderQualified();$('qualifiedCount').textContent=Object.keys(qualified).length;
 if(Object.keys(qualified).length)log('Restored '+Object.keys(qualified).length+' unexpired qualified coins from this browser.');
 </script>
