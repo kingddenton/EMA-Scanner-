@@ -221,7 +221,6 @@ function handleAggregateTrade(trade){
  const x=volumeState(symbol),sec=Math.floor(time/1000)*1000;
  x.buckets.set(sec,(x.buckets.get(sec)||0)+price*qty);
  x.lastTradeAt=time;x.updatedAt=Date.now();trimRollingVolume(x);
- renderDiagnostic([]);
 }
 function updateRollingVolumeFromClosedKline(symbol,k){
  const cache=candleCache[symbol+'|1m'];if(!cache)return;
@@ -345,7 +344,7 @@ function renderDiagnostic(newHits){
 }
 $('universeMode').addEventListener('change',syncUniverseMode);
 $('scanBtn').addEventListener('click',startOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
-setInterval(()=>{if(Object.keys(qualified).length)renderQualified()},1000);
+setInterval(()=>{if(Object.keys(qualified).length)renderQualified();if(matured.length)renderDiagnostic([])},1000);
 syncUniverseMode();pruneQualified();renderQualified();$('qualifiedCount').textContent=Object.keys(qualified).length;
 if(Object.keys(qualified).length)log('Restored '+Object.keys(qualified).length+' unexpired qualified coins from this browser.');
 </script>
