@@ -60,7 +60,7 @@ input,select,button{width:100%;border:1px solid var(--line);border-radius:7px;pa
 <section class="panel">
 <h2>RSI diagnostic · matured universe</h2>
 <div class="note">Displays the latest RSI from the most recently completed candle for every coin in the matured universe. A green value marks a fresh crossing detected by this scan. Qualified coins remain in the section above for their full 24-hour period.</div>
-<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>#</th><th>Coin</th><th>24H change</th><th>24H quote volume</th><th>1m RSI</th><th>3m RSI</th><th>5m RSI</th><th>15m RSI</th><th>30m RSI</th><th>1H RSI</th><th>2H RSI</th><th>4H RSI</th><th>1m EMA (7/25/99)</th><th>3m EMA (7/25/99)</th><th>5m EMA (7/25/99)</th><th>15m EMA (7/25/99)</th><th>Admission</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="17" class="muted">Run a scan to populate RSI values.</td></tr></tbody></table></div>
+<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>#</th><th>Coin</th><th>24H change</th><th>24H quote volume</th><th>1m RSI</th><th>3m RSI</th><th>5m RSI</th><th>15m RSI</th><th>30m RSI</th><th>1H RSI</th><th>2H RSI</th><th>4H RSI</th><th>1m EMA (7/25/99)</th><th>3m EMA (7/25/99)</th><th>5m EMA (7/25/99)</th><th>15m EMA (7/25/99)</th><th>1m MACD (12/26/9)</th><th>3m MACD (12/26/9)</th><th>5m MACD (12/26/9)</th><th>15m MACD (12/26/9)</th><th>Admission</th></tr></thead><tbody id="diagnosticRows"><tr><td colspan="21" class="muted">Run a scan to populate RSI values.</td></tr></tbody></table></div>
 </section>
 
 <section class="panel"><h2>Activity log</h2><div class="log" id="log"></div></section>
@@ -119,6 +119,27 @@ function emaSnapshot(closes){
  return {e7,e25,e99,alignment};
 }
 function emaFmt(v){return Number(v).toPrecision(6)}
+function emaSeries(values,period){
+ const out=new Array(values.length).fill(null);
+ let start=values.findIndex(Number.isFinite);if(start<0||values.length-start<period)return out;
+ let seed=0;for(let i=start;i<start+period;i++){if(!Number.isFinite(values[i]))return out;seed+=values[i]}
+ let value=seed/period;out[start+period-1]=value;const alpha=2/(period+1);
+ for(let i=start+period;i<values.length;i++){if(!Number.isFinite(values[i]))continue;value=values[i]*alpha+value*(1-alpha);out[i]=value}
+ return out;
+}
+function macdSnapshot(closes){
+ const fast=emaSeries(closes,12),slow=emaSeries(closes,26);
+ const line=closes.map((_,i)=>Number.isFinite(fast[i])&&Number.isFinite(slow[i])?fast[i]-slow[i]:NaN);
+ const signal=emaSeries(line,9),i=closes.length-1;
+ if(!Number.isFinite(line[i])||!Number.isFinite(signal[i]))return null;
+ const hist=line[i]-signal[i],prevHist=i>0&&Number.isFinite(line[i-1])&&Number.isFinite(signal[i-1])?line[i-1]-signal[i-1]:null;
+ return {dif:line[i],dea:signal[i],hist,prevHist,direction:prevHist===null?'—':hist>prevHist?'RISING':hist<prevHist?'FALLING':'FLAT'};
+}
+function macdCell(m){
+ if(!m)return '<span class="muted">—</span>';
+ const cls=m.hist>=0?'green':'red',dir=m.direction==='RISING'?'↑':m.direction==='FALLING'?'↓':'→';
+ return '<span class="note">DIF '+emaFmt(m.dif)+'<br>DEA '+emaFmt(m.dea)+'<br><b class="'+cls+'">H '+emaFmt(m.hist)+' '+dir+'</b></span>';
+}
 function emaCell(e){if(!e)return '<span class="muted">—</span>';const cls=e.alignment==='BULLISH'?'green':e.alignment==='BEARISH'?'red':'amber';return '<span class="'+cls+'">'+e.alignment+'</span><br><span class="note">7: '+emaFmt(e.e7)+'<br>25: '+emaFmt(e.e25)+'<br>99: '+emaFmt(e.e99)+'</span>'}
 function rsiSeries(closes,period){
  const out=new Array(closes.length).fill(null);if(closes.length<=period)return out;
@@ -138,11 +159,12 @@ async function bootstrapTimeframe(symbol,tf,period,threshold){
  if(closed.length<period+2)throw new Error('Insufficient completed candles for '+tf.label);
  const closes=closed.map(k=>Number(k[4])),times=closed.map(k=>Number(k[6]));
  const values=rsiSeries(closes,period),idx=values.length-1,current=values[idx],previous=values[idx-1];
+ const macd=TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?macdSnapshot(closes):null;
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
  const lastDone=Number(processed[key]||0),crosses=[];
  if(lastDone){const next=times.findIndex(t=>t>lastDone),first=next<0?idx+1:Math.max(period+1,next);for(let i=first;i<=idx;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}}
  processed[key]=times[idx];candleCache[key]={closes:closes.slice(-100),times:times.slice(-100)};
- return {value:current,previous,crosses,candleCloseTime:times[idx],ema:TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null};
+ return {value:current,previous,crosses,candleCloseTime:times[idx],ema:TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null,macd};
 }
 function handleClosedKline(symbol,tf,close,time){
  const key=symbol+'|'+tf.key,cache=candleCache[key];if(!cache)return false;
@@ -152,8 +174,8 @@ function handleClosedKline(symbol,tf,close,time){
  const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
  const vals=rsiSeries(cache.closes,period),i=vals.length-1,current=vals[i],previous=vals[i-1];if(!Number.isFinite(current)||!Number.isFinite(previous))return false;
  processed[key]=time;
- const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=current;
- if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key))row.emas[tf.key]=emaSnapshot(cache.closes);
+ const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};row.values[tf.key]=current;
+ if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)){row.emas[tf.key]=emaSnapshot(cache.closes);row.macds[tf.key]=macdSnapshot(cache.closes)}
  row.updatedAt=Date.now();row.errors=(row.errors||[]).filter(e=>!e.startsWith(tf.label+':'));latestValues[symbol]=row;
  if(previous<=threshold&&current>threshold){
   const hit={tf:tf.label,rsi:current,previousRsi:previous,candleCloseTime:time};
@@ -172,7 +194,7 @@ function handleWebSocketMessage(raw){
  const key=symbol+'|'+tf.key,cache=candleCache[key],last=cache?.times?.[cache.times.length-1];
  const ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
  if(!cache||time-last>ms*1.5){
-  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>{saveState();recoveringKeys.delete(key)})}
+  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;if(r.macd)row.macds[tf.key]=r.macd;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>{saveState();recoveringKeys.delete(key)})}
   return;
  }
  if(handleClosedKline(symbol,tf,close,time))saveState();
@@ -210,12 +232,12 @@ function monitoredSymbols(){
 }
 async function bootstrapSymbol(coin){
  const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
- const values={},emas={},hits=[],errors=[];
+ const values={},emas={},macds={},hits=[],errors=[];
  for(const tf of TIMEFRAMES){
-  try{const r=await bootstrapTimeframe(coin.symbol,tf,period,threshold);values[tf.key]=r.value;if(r.ema)emas[tf.key]=r.ema;r.crosses.forEach(h=>hits.push({...h,tfKey:tf.key}))}
+  try{const r=await bootstrapTimeframe(coin.symbol,tf,period,threshold);values[tf.key]=r.value;if(r.ema)emas[tf.key]=r.ema;if(r.macd)macds[tf.key]=r.macd;r.crosses.forEach(h=>hits.push({...h,tfKey:tf.key}))}
   catch(e){values[tf.key]=null;errors.push(tf.label+': '+e.message)}
  }
- latestValues[coin.symbol]={values,emas,errors,updatedAt:Date.now()};
+ latestValues[coin.symbol]={values,emas,macds,errors,updatedAt:Date.now()};
  if(admit(coin.symbol,hits)){const q=qualified[coin.symbol];log('ADMITTED '+coin.symbol+' · REST catch-up found a new completed-candle cross on '+q.triggerTf)}
 }
 async function refreshUniverseAndFeeds(){
@@ -269,7 +291,7 @@ function renderQualified(){
 }
 function renderDiagnostic(newHits){
  const hitsBySymbol=new Map();newHits.forEach(h=>{if(!hitsBySymbol.has(h.symbol))hitsBySymbol.set(h.symbol,new Set());hitsBySymbol.get(h.symbol).add(h.tfKey)});
- $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+emaCell(row.emas?.[tf.key])+'</td>').join('')+'<td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="17" class="muted">No coins in the matured universe under the current selection.</td></tr>';
+ $('diagnosticRows').innerHTML=matured.map((coin,i)=>{const row=latestValues[coin.symbol]||{values:{},errors:[]};const hitSet=hitsBySymbol.get(coin.symbol)||new Set();const isQualified=!!qualified[coin.symbol];return '<tr class="'+(isQualified?'qual-row':'')+'"><td>'+(i+1)+'</td><td><b>'+coin.symbol+'</b>'+(isQualified?' <span class="pill">QUALIFIED</span>':'')+'</td><td class="'+(coin.change>=0?'green':'red')+'">'+(coin.change>=0?'+':'')+nfmt(coin.change,2)+'%</td><td>'+nfmt(coin.volume,0)+'</td>'+TIMEFRAMES.map(tf=>'<td>'+rsiCell(row.values[tf.key],Number($('rsiThreshold').value),hitSet.has(tf.key))+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+emaCell(row.emas?.[tf.key])+'</td>').join('')+TIMEFRAMES.slice(0,4).map(tf=>'<td>'+macdCell(row.macds?.[tf.key])+'</td>').join('')+'<td>'+(isQualified?'<span class="green">ADMITTED</span>':row.errors?.length?'<span class="amber">PARTIAL DATA</span>':'<span class="muted">Not crossed</span>')+'</td></tr>'}).join('')||'<tr><td colspan="21" class="muted">No coins in the matured universe under the current selection.</td></tr>';
 }
 $('universeMode').addEventListener('change',syncUniverseMode);
 $('scanBtn').addEventListener('click',startOnce);$('startBtn').addEventListener('click',startAuto);$('stopBtn').addEventListener('click',stopAuto);
