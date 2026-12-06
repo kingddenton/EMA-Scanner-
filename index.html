@@ -73,7 +73,7 @@ const TIMEFRAMES=[{key:'1m',label:'1m',interval:'1m'},{key:'3m',label:'3m',inter
 const $=id=>document.getElementById(id);
 const STORE_QUAL='emaRsiQualifiedUniverseV1';
 const STORE_PROCESSED='emaRsiProcessedCandlesV1';
-let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},candleCache={},scanRunning=false,autoRunning=false,wsRunning=false,refreshRunning=false,scanTimer=null,wsSockets=[],wsGeneration=0,wsTargetSignature='',lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
+let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=loadJson(STORE_PROCESSED,{}),latestValues={},candleCache={},recoveringKeys=new Set(),scanRunning=false,autoRunning=false,wsRunning=false,refreshRunning=false,scanTimer=null,wsSockets=[],wsGeneration=0,wsTargetSignature='',lastRequestAt=0,nextRequestAt=0,requestSchedule=Promise.resolve(),requestFailures=0,lastScanAt=0;
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
 function log(s){const el=document.createElement('div');el.textContent=new Date().toLocaleTimeString()+' · '+s;$('log').prepend(el)}
@@ -129,27 +129,53 @@ function rsiSeries(closes,period){
  for(let i=period+1;i<closes.length;i++){const diff=closes[i]-closes[i-1],g=diff>0?diff:0,l=diff<0?-diff:0;avgGain=((avgGain*(period-1))+g)/period;avgLoss=((avgLoss*(period-1))+l)/period;out[i]=calc()}
  return out;
 }
-async function readTimeframe(symbol,tf,period,threshold){
+
+async function bootstrapTimeframe(symbol,tf,period,threshold){
  const key=symbol+'|'+tf.key;
  const klines=await getJson(API+'/fapi/v1/klines?symbol='+encodeURIComponent(symbol)+'&interval='+tf.interval+'&limit=100');
  if(!Array.isArray(klines)||klines.length<period+2)throw new Error('Insufficient candles for '+tf.label);
  const closed=klines.filter(k=>Number(k[6])<=Date.now());
  if(closed.length<period+2)throw new Error('Insufficient completed candles for '+tf.label);
  const closes=closed.map(k=>Number(k[4])),times=closed.map(k=>Number(k[6]));
- const values=rsiSeries(closes,period),latestIndex=values.length-1,current=values[latestIndex],previous=values[latestIndex-1];
- const ema=TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null;
+ const values=rsiSeries(closes,period),idx=values.length-1,current=values[idx],previous=values[idx-1];
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
- const lastDone=Number(processed[key]||0);
- let crosses=[];
- const nextIndex=lastDone?times.findIndex(t=>t>lastDone):-1;
- const firstIndex=lastDone?(nextIndex<0?latestIndex+1:Math.max(period+1,nextIndex)):latestIndex;
- if(firstIndex>=0&&firstIndex<=latestIndex){
-  for(let i=firstIndex;i<=latestIndex;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}
- }
- processed[key]=times[latestIndex];
- return {value:current,previous,crosses,candleCloseTime:times[latestIndex],ema};
+ const lastDone=Number(processed[key]||0),crosses=[];
+ if(lastDone){const next=times.findIndex(t=>t>lastDone),first=next<0?idx+1:Math.max(period+1,next);for(let i=first;i<=idx;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}}
+ processed[key]=times[idx];candleCache[key]={closes:closes.slice(-100),times:times.slice(-100)};
+ return {value:current,previous,crosses,candleCloseTime:times[idx],ema:TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?emaSnapshot(closes):null};
 }
-
+function handleClosedKline(symbol,tf,close,time){
+ const key=symbol+'|'+tf.key,cache=candleCache[key];if(!cache)return false;
+ const last=cache.times[cache.times.length-1],ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
+ if(time<=last||time-last>ms*1.5)return false;
+ cache.closes.push(close);cache.times.push(time);if(cache.closes.length>100){cache.closes.shift();cache.times.shift()}
+ const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));
+ const vals=rsiSeries(cache.closes,period),i=vals.length-1,current=vals[i],previous=vals[i-1];if(!Number.isFinite(current)||!Number.isFinite(previous))return false;
+ processed[key]=time;
+ const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=current;
+ if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key))row.emas[tf.key]=emaSnapshot(cache.closes);
+ row.updatedAt=Date.now();row.errors=(row.errors||[]).filter(e=>!e.startsWith(tf.label+':'));latestValues[symbol]=row;
+ if(previous<=threshold&&current>threshold){
+  const hit={tf:tf.label,rsi:current,previousRsi:previous,candleCloseTime:time};
+  if(admit(symbol,[hit])){const q=qualified[symbol];log('ADMITTED '+symbol+' · RSI crossed '+threshold+' on '+tf.label+' (RSI '+nfmt(current,1)+') · retention until '+new Date(q.expiresAt).toLocaleTimeString());renderQualified()}
+  renderDiagnostic([{symbol,tfKey:tf.key,tf:tf.label,rsi:current}]);
+ }else{if(qualified[symbol])renderQualified();renderDiagnostic([])}
+ return true;
+}
+function handleWebSocketMessage(raw){
+ let msg;try{msg=JSON.parse(raw)}catch(e){return}
+ const data=msg.data||msg,k=data.k;if(!k||!k.x)return;
+ const tf=TIMEFRAMES.find(t=>t.interval===k.i);if(!tf)return;
+ const symbol=String(k.s||data.s||'').toUpperCase(),close=Number(k.c),time=Number(k.T);
+ if(!symbol||!Number.isFinite(close)||!Number.isFinite(time))return;
+ const key=symbol+'|'+tf.key,cache=candleCache[key],last=cache?.times?.[cache.times.length-1];
+ const ms={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'2h':7200000,'4h':14400000}[tf.key];
+ if(!cache||time-last>ms*1.5){
+  if(!recoveringKeys.has(key)){recoveringKeys.add(key);const period=Math.max(2,Math.min(100,Number($('rsiPeriod').value)||14)),threshold=Math.max(1,Math.min(99,Number($('rsiThreshold').value)||80));bootstrapTimeframe(symbol,tf,period,threshold).then(r=>{const row=latestValues[symbol]||{values:{},emas:{},errors:[]};row.values[tf.key]=r.value;if(r.ema)row.emas[tf.key]=r.ema;latestValues[symbol]=row;r.crosses.forEach(h=>{if(admit(symbol,[h])){saveState();renderQualified();log('ADMITTED '+symbol+' · recovered '+tf.label+' RSI crossing')}});renderDiagnostic([])}).catch(e=>log('REST recovery '+symbol+' '+tf.label+': '+e.message)).finally(()=>recoveringKeys.delete(key))}
+  return;
+ }
+ if(handleClosedKline(symbol,tf,close,time))saveState();
+}
 function handleSocketMessage(raw){handleWebSocketMessage(raw)}
 function socketStatus(){
  const open=wsSockets.filter(x=>x.readyState===WebSocket.OPEN).length;
