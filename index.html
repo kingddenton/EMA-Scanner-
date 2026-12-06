@@ -137,8 +137,8 @@ function admit(symbol,hits){
  if(!hits.length||qualified[symbol])return false;
  const valid=hits.filter(h=>Date.now()-h.candleCloseTime<24*60*60*1000).sort((a,b)=>a.candleCloseTime-b.candleCloseTime);
  if(!valid.length)return false;
- const first=valid[0],admittedAt=first.candleCloseTime;
- qualified[symbol]={symbol,triggerTf:first.tf,triggerRsi:first.rsi,previousRsi:first.previousRsi,admittedAt,expiresAt:admittedAt+24*60*60*1000,otherCrosses:valid.slice(1).map(h=>h.tf)};
+ const first=valid[0],admittedAt=Date.now();
+ qualified[symbol]={symbol,triggerTf:first.tf,triggerRsi:first.rsi,previousRsi:first.previousRsi,crossedAt:first.candleCloseTime,admittedAt,expiresAt:admittedAt+24*60*60*1000,otherCrosses:valid.slice(1).map(h=>h.tf)};
  return true;
 }
 function fmtTime(ms){return new Date(ms).toLocaleTimeString()}
