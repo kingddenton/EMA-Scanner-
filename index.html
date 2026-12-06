@@ -184,7 +184,7 @@ function socketStatus(){
 }
 function connectShard(symbols,generation,index){
  if(!wsRunning||generation!==wsGeneration)return;
- wsSockets=wsSockets.filter(x=>x.readyState===WebSocket.OPEN||x.readyState===WebSocket.CONNECTING);const socket=new WebSocket('wss://fstream.binance.com/ws');wsSockets.push(socket);
+ wsSockets=wsSockets.filter(x=>x.readyState===WebSocket.OPEN||x.readyState===WebSocket.CONNECTING);const socket=new WebSocket('wss://fstream.binance.com/market/stream');wsSockets.push(socket);
  socket.onopen=()=>{
   if(generation!==wsGeneration){socket.close();return}
   const streams=[];symbols.forEach(sym=>TIMEFRAMES.forEach(tf=>streams.push(sym.toLowerCase()+'@kline_'+tf.interval)));
