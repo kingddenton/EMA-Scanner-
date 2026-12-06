@@ -124,7 +124,8 @@ async function readTimeframe(symbol,tf,period,threshold){
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
  const lastDone=Number(processed[key]||0);
  let crosses=[];
- const nextIndex=lastDone?times.findIndex(t=>t>lastDone):-1;\n const firstIndex=lastDone?(nextIndex<0?latestIndex+1:Math.max(period+1,nextIndex)):latestIndex;
+ const nextIndex=lastDone?times.findIndex(t=>t>lastDone):-1;
+ const firstIndex=lastDone?(nextIndex<0?latestIndex+1:Math.max(period+1,nextIndex)):latestIndex;
  if(firstIndex>=0&&firstIndex<=latestIndex){
   for(let i=firstIndex;i<=latestIndex;i++){if(values[i-1]!==null&&values[i-1]<=threshold&&values[i]>threshold)crosses.push({tf:tf.label,rsi:values[i],previousRsi:values[i-1],candleCloseTime:times[i]})}
  }
