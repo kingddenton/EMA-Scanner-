@@ -220,7 +220,7 @@ async function bootstrapTimeframe(symbol,tf,period,threshold){
  const closes=closed.map(k=>Number(k[4])),times=closed.map(k=>Number(k[6]));
  const highs=closed.map(k=>Number(k[2])),lows=closed.map(k=>Number(k[3]));
  const values=rsiSeries(closes,period),idx=values.length-1,current=values[idx],previous=values[idx-1];
- const macd=TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)?macdSnapshot(closes):null;
+ const macd=['1m','3m','5m','15m','30m','1h'].includes(tf.key)?macdSnapshot(closes):null;
  const st=supertrendSnapshot(highs,lows,closes,10,3);
  if(current===null||previous===null||!Number.isFinite(current))throw new Error('RSI unavailable for '+tf.label);
  const lastDone=Number(processed[key]||0),crosses=[];
@@ -237,7 +237,7 @@ function handleClosedKline(symbol,tf,close,high,low,time){
  const vals=rsiSeries(cache.closes,period),i=vals.length-1,current=vals[i],previous=vals[i-1];if(!Number.isFinite(current)||!Number.isFinite(previous))return false;
  processed[key]=time;
  const row=latestValues[symbol]||{values:{},emas:{},macds:{},errors:[]};row.values[tf.key]=current;
- if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key)){row.emas[tf.key]=emaSnapshot(cache.closes);row.macds[tf.key]=macdSnapshot(cache.closes)}
+ if(TIMEFRAMES.slice(0,4).some(t=>t.key===tf.key))row.emas[tf.key]=emaSnapshot(cache.closes);if(['1m','3m','5m','15m','30m','1h'].includes(tf.key))row.macds[tf.key]=macdSnapshot(cache.closes);
  row.sts=row.sts||{};row.sts[tf.key]=supertrendSnapshot(cache.highs,cache.lows,cache.closes,10,3);
  row.updatedAt=Date.now();row.errors=(row.errors||[]).filter(e=>!e.startsWith(tf.label+':'));latestValues[symbol]=row;
  if(previous<=threshold&&current>threshold){
