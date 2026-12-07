@@ -463,6 +463,13 @@ function renderTimeframeBoxes(){
    }
    return true;
   });
+  // Sort the four timeframe boxes by the existing RSI colour bands,
+  // from lowest band to highest; sort RSI ascending within each band.
+  const colourBandRank=value=>value<=35?0:value<45?1:value<=55?2:value<=65?3:value<=75?4:5;
+  visible.sort((a,b)=>{
+   const av=latestValues[a]?.values?.[tf],bv=latestValues[b]?.values?.[tf];
+   return colourBandRank(av)-colourBandRank(bv)||av-bv||a.localeCompare(b);
+  });
   el.innerHTML=visible.map(symbol=>{
    const value=latestValues[symbol]?.values?.[tf];
    const shown=rsiCell(value,Number($('rsiThreshold').value),false);
