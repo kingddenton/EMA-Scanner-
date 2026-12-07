@@ -181,7 +181,7 @@ function supertrendSnapshot(highs,lows,closes,period=10,multiplier=3){
 function supertrendCell(st){
  if(!st||!Number.isFinite(st.value))return '<span class="muted">—</span>';
  const cls=st.direction==='BULLISH'?'green':'red';
- return '<span class="'+cls+'">'+st.direction+'</span>';
+ return '<span class="'+cls+'">'+st.direction+'</span><br><span class="note">'+nfmt(st.value,6)+'</span>';
 }
 function macdSnapshot(closes){
  const fast=emaSeries(closes,12),slow=emaSeries(closes,26);
