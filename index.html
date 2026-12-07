@@ -295,7 +295,7 @@ function handleAggregateTrade(trade){
  const x=volumeState(symbol),sec=Math.floor(time/1000)*1000;
  x.buckets.set(sec,(x.buckets.get(sec)||0)+price*qty);
  let history=priceHistoryBySymbol.get(symbol);if(!history){history=[];priceHistoryBySymbol.set(symbol,history)}
- const last=history[history.length-1];if(last&&last.time===sec){last.time=time;last.price=price}else history.push({time,price});
+ const last=history[history.length-1];if(last&&Math.floor(last.time/1000)*1000===sec){last.time=time;last.price=price}else history.push({time,price});
  const cutoff=time-75000;while(history.length&&history[0].time<cutoff)history.shift();
  x.lastTradeAt=time;x.updatedAt=Date.now();trimRollingVolume(x);
 }
