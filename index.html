@@ -464,7 +464,7 @@ function renderTimeframeBoxes(){
   });
   el.innerHTML=visible.map(symbol=>{
    const value=latestValues[symbol]?.values?.[tf];
-   const shown=Number.isFinite(value)?nfmt(value,1):'—';
+   const shown=rsiCell(value,Number($('rsiThreshold').value),false);
    return '<div class="tf-coin"><span class="tf-coin-name">'+symbol+'</span><span class="tf-coin-value">'+shown+'</span></div>';
   }).join('')||'<div class="tf-empty">No coins match these filters</div>';
  });
