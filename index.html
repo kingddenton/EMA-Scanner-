@@ -88,13 +88,13 @@ let exchangeSymbols=null,matured=[],qualified=loadJson(STORE_QUAL,{}),processed=
 function loadJson(k,fallback){try{return JSON.parse(localStorage.getItem(k))||fallback}catch{return fallback}}
 const SETTINGS_FIELDS=['universeMode','changeThreshold','topCount','bottomCount','minVolume','rsiPeriod','rsiThreshold','scanInterval','concurrentWorkers','rsiMin1m','rsiMax1m','rsiMin3m','rsiMax3m','rsiMin5m','rsiMax5m','rsiMin15m','rsiMax15m','stBull1m','stBear1m','stBull3m','stBear3m','stBull5m','stBear5m','stBull15m','stBear15m','macdBull1m','macdBear1m','macdBull3m','macdBear3m','macdBull5m','macdBear5m','macdBull15m','macdBear15m'];
 function saveSettings(){
- const settings={};SETTINGS_FIELDS.forEach(id=>{settings[id]=$(id).value});
+ const settings={};SETTINGS_FIELDS.forEach(id=>{const el=$(id);settings[id]=el.type==='checkbox'?el.checked:el.value});
  try{localStorage.setItem(STORE_SETTINGS,JSON.stringify(settings));log('Scanner settings saved in this browser.');$('saveSettingsBtn').textContent='Settings saved';setTimeout(()=>$('saveSettingsBtn').textContent='Save settings',1800)}
  catch(e){log('Could not save settings: '+e.message)}
 }
 function restoreSettings(){
  const settings=loadJson(STORE_SETTINGS,{});
- SETTINGS_FIELDS.forEach(id=>{if(settings[id]!==undefined&&$(id))$(id).value=String(settings[id])});
+ SETTINGS_FIELDS.forEach(id=>{const el=$(id);if(settings[id]===undefined||!el)return;if(el.type==='checkbox'){if(typeof settings[id]==='boolean')el.checked=settings[id]}else el.value=String(settings[id])});
 }
 
 function saveState(){try{localStorage.setItem(STORE_QUAL,JSON.stringify(qualified));localStorage.setItem(STORE_PROCESSED,JSON.stringify(processed))}catch(e){log('Browser storage unavailable: '+e.message)}}
