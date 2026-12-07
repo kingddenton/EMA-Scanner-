@@ -399,8 +399,7 @@ function renderTimeframeBoxes(){
   el.innerHTML=symbols.map(symbol=>{
    const value=latestValues[symbol]?.values?.[tf];
    const shown=Number.isFinite(value)?nfmt(value,1):'—';
-   const cls=Number.isFinite(value)?(value>=70?'amber':''):'muted';
-   return '<div class="tf-coin"><span class="tf-coin-name">'+symbol+'</span><span class="tf-coin-value '+cls+'">'+shown+'</span></div>';
+   return '<div class="tf-coin"><span class="tf-coin-name">'+symbol+'</span><span class="tf-coin-value">'+shown+'</span></div>';
   }).join('')||'<div class="tf-empty">No monitored coins</div>';
  });
 }
