@@ -55,6 +55,10 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 @media (max-width:1100px){.trk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.trk{grid-template-columns:1fr}}
 .box.os{border-color:var(--up)}
+.bear-tfs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 8px}
+.bear-tfs label{display:flex;flex-direction:row;align-items:center;gap:5px;color:var(--ink);font-size:12px;min-width:0}
+.bear-tfs input[type=number]{width:66px;min-height:32px;padding:4px 5px;font-size:13px}
+@media(max-width:640px){.bear-tfs{grid-template-columns:1fr}}
 .row.os{display:block}.row.os .oh{display:flex;justify-content:space-between;align-items:baseline}.row.os .tfs{margin-top:6px}
 .tfc{display:inline-block;padding:2px 9px;margin:0 6px 4px 0;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--mute)}
 .tfc.armed{background:color-mix(in srgb,var(--dn) 12%,transparent);border-color:color-mix(in srgb,var(--dn) 35%,transparent);color:var(--dn)}
@@ -347,16 +351,19 @@ function refresh() {
     return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${on.map(b => fval(val(c.st[b.iv], ind), ind)).join(' · ')}</div></div>`;
   }).join('') : '<div class="mu pad">No coin passes every enabled box</div>';
   const needMacd = $('bear-macd').checked, needST = $('bear-st').checked;
-  const bearish = needMacd || needST ? coins.filter(c => OSTF.every(tf => {
-    const t = c.st[tf]; return !!t && (!needMacd || !t.bull) && (!needST || t.dir < 0);
+  const bearTF = OSTF.filter(tf => $('bear-tf-' + tf).checked);
+  const bearRSI = Object.fromEntries(bearTF.map(tf => [tf, num($('bear-rsi-' + tf).value)]));
+  const bearish = bearTF.length ? coins.filter(c => bearTF.every(tf => {
+    const t = c.st[tf], limit = bearRSI[tf];
+    return !!t && (limit === null || t.rsi <= limit) && (!needMacd || !t.bull) && (!needST || t.dir < 0);
   })).sort((x, y) => y.chg - x.chg) : [];
   $('bear-n').textContent = bearish.length + ' coins';
-  $('bear-res').innerHTML = !(needMacd || needST)
-    ? '<div class="mu pad">Select MACD, Supertrend, or both</div>'
+  $('bear-res').innerHTML = !bearTF.length
+    ? '<div class="mu pad">Select at least one timeframe</div>'
     : bearish.length ? bearish.map(c => {
       const key = 'bear|' + c.s.sym; mark(key);
-      return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${OSTF.map(tf => tf + ' ' + [needMacd ? 'M▼' : '', needST ? 'S▼' : ''].filter(Boolean).join('')).join(' · ')}</div></div>`;
-    }).join('') : '<div class="mu pad">No coin is bearish across all four timeframes</div>';
+      return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${bearTF.map(tf => tf + ' RSI ' + c.st[tf].rsi.toFixed(1) + ' · ' + [needMacd ? 'M▼' : '', needST ? 'S▼' : ''].filter(Boolean).join('')).join(' | ')}</div></div>`;
+    }).join('') : '<div class="mu pad">No coin matches the selected timeframe RSI and bearish filters</div>';
   for (const k of [...matchedAt.keys()]) if (!seen.has(k)) matchedAt.delete(k);
   renderOB(coins, now);
   renderOS(coins, now);
@@ -471,7 +478,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   ${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="os-${tf}" data-s checked>${tf}</label>`).join('')}
   <label>Stop tracking after${SELECT('os-hrs', [['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['8', '8 hours'], ['24', '24 hours']], '4')}</label></div><div id="os-res"></div></section>`
   + '<section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>'
-  + '<section class="box bear"><div class="bh"><b>Bearish Alignment</b><span class="mu" id="bear-n"></span></div><div class="alignc"><label><input type="checkbox" id="bear-macd" data-s checked>MACD</label><label><input type="checkbox" id="bear-st" data-s checked>Supertrend</label></div><div id="bear-res"></div></section></div>';
+  + '<section class="box bear"><div class="bh"><b>Bearish Alignment</b><span class="mu" id="bear-n"></span></div><div class="alignc"><label><input type="checkbox" id="bear-macd" data-s checked>MACD</label><label><input type="checkbox" id="bear-st" data-s checked>Supertrend</label></div><div class="bear-tfs"><label><input type="checkbox" id="bear-tf-1m" data-s checked>1m RSI ≤ <input type="number" id="bear-rsi-1m" data-s value="50" min="0" max="100" step="0.1" aria-label="1 minute RSI maximum"></label><label><input type="checkbox" id="bear-tf-3m" data-s checked>3m RSI ≤ <input type="number" id="bear-rsi-3m" data-s value="50" min="0" max="100" step="0.1" aria-label="3 minute RSI maximum"></label><label><input type="checkbox" id="bear-tf-5m" data-s checked>5m RSI ≤ <input type="number" id="bear-rsi-5m" data-s value="50" min="0" max="100" step="0.1" aria-label="5 minute RSI maximum"></label><label><input type="checkbox" id="bear-tf-15m" data-s checked>15m RSI ≤ <input type="number" id="bear-rsi-15m" data-s value="50" min="0" max="100" step="0.1" aria-label="15 minute RSI maximum"></label></div><div id="bear-res"></div></section></div>';
 
 const SAVE = 'moversCfg2';
 function saveCfg() { try { const o = {}; document.querySelectorAll('[data-s]').forEach(e => o[e.id] = e.type === 'checkbox' ? e.checked : e.value); localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) {} }
