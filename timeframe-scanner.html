@@ -46,10 +46,14 @@ select,input,button{min-height:40px;font-size:15px}
 input[type=checkbox]{min-height:0;width:20px;height:20px}
 .cf>label{min-width:0}.cf select,.cf input:not([type=checkbox]){width:100%}
 .box{min-width:0}
-.box.all{order:-1;grid-column:1/-1}
+.box.all{border-color:var(--accent)}
+.box.bear{border-color:var(--dn)}
+.alignc{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.alignc label{display:flex;flex-direction:row;align-items:center;gap:5px;color:var(--ink);font-size:12px}
 .row .pcl{grid-column:1/-1;font-size:11.5px;margin-top:-3px}
-.trk{order:-1;grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:1000px){.trk{grid-template-columns:1fr}}
+.trk{order:-1;grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+@media (max-width:1100px){.trk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.trk{grid-template-columns:1fr}}
 .box.os{border-color:var(--up)}
 .row.os{display:block}.row.os .oh{display:flex;justify-content:space-between;align-items:baseline}.row.os .tfs{margin-top:6px}
 .tfc{display:inline-block;padding:2px 9px;margin:0 6px 4px 0;border-radius:99px;font-size:12px;border:1px solid var(--line);color:var(--mute)}
@@ -84,8 +88,8 @@ body.dash .stats{display:inline-block;margin:0 14px 2px 0;font-size:12px}
 body.dash .err{margin:2px 0}
 body.dash .alerts{max-height:58px;overflow:auto;margin:2px 0;padding:4px 8px;font-size:12px}
 body.dash .boards{flex:1;min-height:0;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:minmax(0,36%) minmax(0,1fr);gap:6px;margin-top:4px;align-items:stretch}
-body.dash .trk{order:0;grid-column:1/span 4;grid-row:1;grid-template-columns:1fr 1fr;gap:6px;min-height:0}
-body.dash .box.all{order:0;grid-column:5/span 3;grid-row:1}
+body.dash .trk{order:0;grid-column:1/-1;grid-row:1;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;min-height:0}
+body.dash .box.all,body.dash .box.bear{order:0;grid-column:auto;grid-row:auto}
 body.dash .box{padding:6px;overflow:auto;min-height:0}
 body.dash .bh{position:sticky;top:0;background:var(--panel);z-index:1;margin-bottom:4px;font-size:14px}
 body.dash .ck{font-size:14px}
@@ -342,6 +346,17 @@ function refresh() {
     const key = 'all|' + c.s.sym; mark(key);
     return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${on.map(b => fval(val(c.st[b.iv], ind), ind)).join(' · ')}</div></div>`;
   }).join('') : '<div class="mu pad">No coin passes every enabled box</div>';
+  const needMacd = $('bear-macd').checked, needST = $('bear-st').checked;
+  const bearish = needMacd || needST ? coins.filter(c => OSTF.every(tf => {
+    const t = c.st[tf]; return !!t && (!needMacd || !t.bull) && (!needST || t.dir < 0);
+  })).sort((x, y) => y.chg - x.chg) : [];
+  $('bear-n').textContent = bearish.length + ' coins';
+  $('bear-res').innerHTML = !(needMacd || needST)
+    ? '<div class="mu pad">Select MACD, Supertrend, or both</div>'
+    : bearish.length ? bearish.map(c => {
+      const key = 'bear|' + c.s.sym; mark(key);
+      return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${OSTF.map(tf => tf + ' ' + [needMacd ? 'M▼' : '', needST ? 'S▼' : ''].filter(Boolean).join('')).join(' · ')}</div></div>`;
+    }).join('') : '<div class="mu pad">No coin is bearish across all four timeframes</div>';
   for (const k of [...matchedAt.keys()]) if (!seen.has(k)) matchedAt.delete(k);
   renderOB(coins, now);
   renderOS(coins, now);
@@ -454,8 +469,9 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <div class="obc"><label class="ck"><input type="checkbox" id="os-on" data-s checked>On</label>
   <label>RSI at or below<input id="os-rsi" data-s inputmode="decimal" value="30"></label>
   ${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="os-${tf}" data-s checked>${tf}</label>`).join('')}
-  <label>Stop tracking after${SELECT('os-hrs', [['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['8', '8 hours'], ['24', '24 hours']], '4')}</label></div><div id="os-res"></div></section></div>`
-  + '<section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>';
+  <label>Stop tracking after${SELECT('os-hrs', [['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['8', '8 hours'], ['24', '24 hours']], '4')}</label></div><div id="os-res"></div></section>`
+  + '<section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>'
+  + '<section class="box bear"><div class="bh"><b>Bearish Alignment</b><span class="mu" id="bear-n"></span></div><div class="alignc"><label><input type="checkbox" id="bear-macd" data-s checked>MACD</label><label><input type="checkbox" id="bear-st" data-s checked>Supertrend</label></div><div id="bear-res"></div></section></div>';
 
 const SAVE = 'moversCfg2';
 function saveCfg() { try { const o = {}; document.querySelectorAll('[data-s]').forEach(e => o[e.id] = e.type === 'checkbox' ? e.checked : e.value); localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) {} }
