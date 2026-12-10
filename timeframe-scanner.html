@@ -55,6 +55,7 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 @media (max-width:1100px){.trk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.trk{grid-template-columns:1fr}}
 .box.os{border-color:var(--up)}
+.bear-mode button{padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);font-weight:600}.bear-mode button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 .bear-tfs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 8px}
 .bear-tfs label{display:flex;flex-direction:row;align-items:center;gap:5px;color:var(--ink);font-size:12px;min-width:0}
 .bear-tfs input[type=number]{width:66px;min-height:32px;padding:4px 5px;font-size:13px}
@@ -353,10 +354,19 @@ function refresh() {
   const needMacd = $('bear-macd').checked, needST = $('bear-st').checked;
   const bearTF = OSTF.filter(tf => $('bear-tf-' + tf).checked);
   const bearRSI = Object.fromEntries(bearTF.map(tf => [tf, num($('bear-rsi-' + tf).value)]));
-  const bearish = bearTF.length ? coins.filter(c => bearTF.every(tf => {
-    const t = c.st[tf], limit = bearRSI[tf];
-    return !!t && (limit === null || t.rsi >= limit) && (!needMacd || !t.bull) && (!needST || t.dir < 0);
-  })).sort((x, y) => y.chg - x.chg) : [];
+  const bearMode = $('bear-mode-or').classList.contains('active') ? 'OR' : 'AND';
+  const bearish = bearTF.length ? coins.filter(c => {
+    const indicatorMatch = bearTF.every(tf => {
+      const t = c.st[tf];
+      return !!t && (!needMacd || !t.bull) && (!needST || t.dir < 0);
+    });
+    const rsiMatches = bearTF.map(tf => {
+      const t = c.st[tf], limit = bearRSI[tf];
+      return !!t && (limit === null || t.rsi >= limit);
+    });
+    const rsiMatch = bearMode === 'OR' ? rsiMatches.some(Boolean) : rsiMatches.every(Boolean);
+    return indicatorMatch && rsiMatch;
+  }).sort((x, y) => y.chg - x.chg) : [];
   $('bear-n').textContent = bearish.length + ' coins';
   $('bear-res').innerHTML = !bearTF.length
     ? '<div class="mu pad">Select at least one timeframe</div>'
@@ -478,7 +488,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   ${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="os-${tf}" data-s checked>${tf}</label>`).join('')}
   <label>Stop tracking after${SELECT('os-hrs', [['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['8', '8 hours'], ['24', '24 hours']], '4')}</label></div><div id="os-res"></div></section>`
   + '<section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>'
-  + '<section class="box bear"><div class="bh"><b>Bearish Alignment</b><span class="mu" id="bear-n"></span></div><div class="alignc"><label><input type="checkbox" id="bear-macd" data-s checked>MACD</label><label><input type="checkbox" id="bear-st" data-s checked>Supertrend</label></div><div class="bear-tfs"><label><input type="checkbox" id="bear-tf-1m" data-s checked>1m RSI ≥ <input type="number" id="bear-rsi-1m" data-s value="50" min="0" max="100" step="0.1" aria-label="1 minute RSI minimum"></label><label><input type="checkbox" id="bear-tf-3m" data-s checked>3m RSI ≥ <input type="number" id="bear-rsi-3m" data-s value="50" min="0" max="100" step="0.1" aria-label="3 minute RSI minimum"></label><label><input type="checkbox" id="bear-tf-5m" data-s checked>5m RSI ≥ <input type="number" id="bear-rsi-5m" data-s value="50" min="0" max="100" step="0.1" aria-label="5 minute RSI minimum"></label><label><input type="checkbox" id="bear-tf-15m" data-s checked>15m RSI ≥ <input type="number" id="bear-rsi-15m" data-s value="50" min="0" max="100" step="0.1" aria-label="15 minute RSI minimum"></label></div><div id="bear-res"></div></section></div>';
+  + '<section class="box bear"><div class="bh"><b>Bearish Alignment</b><span class="mu" id="bear-n"></span></div><div class="alignc"><label><input type="checkbox" id="bear-macd" data-s checked>MACD</label><label><input type="checkbox" id="bear-st" data-s checked>Supertrend</label></div><div class="alignc bear-mode"><span>RSI matching:</span><button type="button" id="bear-mode-and" class="active" aria-pressed="true">AND</button><button type="button" id="bear-mode-or" aria-pressed="false">OR</button></div><div class="bear-tfs"><label><input type="checkbox" id="bear-tf-1m" data-s checked>1m RSI ≥ <input type="number" id="bear-rsi-1m" data-s value="50" min="0" max="100" step="0.1" aria-label="1 minute RSI minimum"></label><label><input type="checkbox" id="bear-tf-3m" data-s checked>3m RSI ≥ <input type="number" id="bear-rsi-3m" data-s value="50" min="0" max="100" step="0.1" aria-label="3 minute RSI minimum"></label><label><input type="checkbox" id="bear-tf-5m" data-s checked>5m RSI ≥ <input type="number" id="bear-rsi-5m" data-s value="50" min="0" max="100" step="0.1" aria-label="5 minute RSI minimum"></label><label><input type="checkbox" id="bear-tf-15m" data-s checked>15m RSI ≥ <input type="number" id="bear-rsi-15m" data-s value="50" min="0" max="100" step="0.1" aria-label="15 minute RSI minimum"></label></div><div id="bear-res"></div></section></div>';
 
 const SAVE = 'moversCfg2';
 function saveCfg() { try { const o = {}; document.querySelectorAll('[data-s]').forEach(e => o[e.id] = e.type === 'checkbox' ? e.checked : e.value); localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) {} }
@@ -492,6 +502,16 @@ document.addEventListener('input', e => {
   if (!RESCAN.includes(e.target.id) && store.size) { first = true; matchedAt.clear(); refresh(); }
 });
 document.addEventListener('change', e => { if (RESCAN.includes(e.target.id)) scan(); if (e.target.id === 'auto') setTimer(); });
+function setBearMode(mode) {
+  $('bear-mode-and').classList.toggle('active', mode === 'AND');
+  $('bear-mode-or').classList.toggle('active', mode === 'OR');
+  $('bear-mode-and').setAttribute('aria-pressed', String(mode === 'AND'));
+  $('bear-mode-or').setAttribute('aria-pressed', String(mode === 'OR'));
+  saveCfg();
+  if (store.size) { first = true; matchedAt.clear(); refresh(); }
+}
+$('bear-mode-and').onclick = () => setBearMode('AND');
+$('bear-mode-or').onclick = () => setBearMode('OR');
 $('go').onclick = scan;
 $('snd').onclick = () => {
   if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
