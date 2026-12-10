@@ -493,6 +493,13 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
 const SAVE = 'moversCfg2';
 function saveCfg() { try { const o = {}; document.querySelectorAll('[data-s]').forEach(e => o[e.id] = e.type === 'checkbox' ? e.checked : e.value); localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) {} }
 try { const o = JSON.parse(localStorage.getItem(SAVE) || '{}'); document.querySelectorAll('[data-s]').forEach(e => { if (e.id in o) { if (e.type === 'checkbox') e.checked = o[e.id]; else e.value = o[e.id]; } }); } catch (e) {}
+try {
+  const mode = localStorage.getItem('bearMode') === 'OR' ? 'OR' : 'AND';
+  $('bear-mode-and').classList.toggle('active', mode === 'AND');
+  $('bear-mode-or').classList.toggle('active', mode === 'OR');
+  $('bear-mode-and').setAttribute('aria-pressed', String(mode === 'AND'));
+  $('bear-mode-or').setAttribute('aria-pressed', String(mode === 'OR'));
+} catch (e) {}
 
 const RESCAN = ['mkt', 'dmin', 'dmax', 'vmin', 'cap'];
 function setTimer() { clearInterval(timer); const s = +$('auto').value; if (s) timer = setInterval(scan, s * 1000); }
@@ -508,6 +515,7 @@ function setBearMode(mode) {
   $('bear-mode-and').setAttribute('aria-pressed', String(mode === 'AND'));
   $('bear-mode-or').setAttribute('aria-pressed', String(mode === 'OR'));
   saveCfg();
+  try { localStorage.setItem('bearMode', mode); } catch (e) {}
   if (store.size) { first = true; matchedAt.clear(); refresh(); }
 }
 $('bear-mode-and').onclick = () => setBearMode('AND');
