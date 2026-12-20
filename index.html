@@ -998,3 +998,23 @@ function applyView() { document.body.classList.toggle('dash', view === 'dash'); 
 applyView();
 applyUni();
 applyOiUi();
+setInterval(oiTick, 5000);
+setInterval(screenR90, 30000);
+updRsBtn();
+$('rs').onclick = () => { $('resPanel').hidden = false; renderRes(); };
+$('resX').onclick = () => { $('resPanel').hidden = true; };
+$('resClr').onclick = () => { if (confirm('Clear all logged signals, including the match signals?')) { sigs = []; msigs = []; esigs = []; saveSigs(); saveM(); saveE(); updRsBtn(); renderRes(); } };
+setInterval(() => { updSigs(); resolveSigs(); pollM(); pollE(); if (eDirty) saveE(); if (sigDirty) saveSigs(); if (mDirty) saveM(); if (!$('resPanel').hidden) renderRes(); }, 20000);
+$('vw').onclick = () => { view = view === 'dash' ? 'page' : 'dash'; try { localStorage.setItem('moversView', view); } catch (e) {} applyView(); };
+$('fl').onclick = () => { if (view === 'dash') { dashFl = !dashFl; applyFl(dashFl); } else { flOn = !flOn; applyFl(flOn); try { localStorage.setItem('moversFl', flOn ? '1' : '0'); } catch (e) {} } };
+document.addEventListener('click', e => {
+  const a = e.target.closest('.al[data-sym]'); if (!a) return;
+  const sym = a.dataset.sym, now = Date.now();
+  BOXES.forEach(b => flashAt.set(b.id + '|' + sym, now)); ['all', 'ob', 'os'].forEach(k => flashAt.set(k + '|' + sym, now));
+  refresh();
+  [...document.querySelectorAll('#boards .row b')].filter(x => x.textContent === sym).forEach(x => x.closest('.row').scrollIntoView({ block: 'nearest' }));
+});
+scan(); setTimer();
+</script>
+</body>
+</html>
