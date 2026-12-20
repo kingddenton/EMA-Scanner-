@@ -997,8 +997,7 @@ if (view !== 'dash' && view !== 'page') view = matchMedia('(min-width:1000px) an
 function applyView() { document.body.classList.toggle('dash', view === 'dash'); $('vw').textContent = 'View: ' + (view === 'dash' ? 'dashboard' : 'page'); applyFl(view === 'dash' ? dashFl : flOn); }
 applyView();
 applyUni();
-applyOiUi();
-setInterval(oiTick, 5000);
+applyOiUi();setInterval(oiTick, 5000);
 setInterval(screenR90, 30000);
 updRsBtn();
 $('rs').onclick = () => { $('resPanel').hidden = false; renderRes(); };
