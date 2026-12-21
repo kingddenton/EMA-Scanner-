@@ -148,6 +148,7 @@ body:not(.oi-on) .oic{display:none}
     <button id="go">Scan now</button>
     <span class="gates" title="Closed: finished candles only. Live: also the candle still forming"><b>Candles</b><select id="cmode" data-s><option value="closed" selected>Closed</option><option value="live">Live</option></select></span>
     <span class="gates" title="Very loud alarm when ANY ticked timeframe has a coin with RSI at or above its minimum"><label class="ck"><input type="checkbox" id="xr-on" data-s checked><b>RSI alarm</b></label><label class="ck"><input type="checkbox" id="xr-t-1m" data-s>1m</label><input id="xr-v-1m" data-s inputmode="decimal" value="98" style="width:50px"><label class="ck"><input type="checkbox" id="xr-t-3m" data-s>3m</label><input id="xr-v-3m" data-s inputmode="decimal" value="97" style="width:50px"><label class="ck"><input type="checkbox" id="xr-t-5m" data-s checked>5m</label><input id="xr-v-5m" data-s inputmode="decimal" value="96" style="width:50px"><label class="ck"><input type="checkbox" id="xr-t-15m" data-s>15m</label><input id="xr-v-15m" data-s inputmode="decimal" value="94" style="width:50px"><label class="ck"><input type="checkbox" id="xr-t-30m" data-s>30m</label><input id="xr-v-30m" data-s inputmode="decimal" value="92" style="width:50px"><label class="ck"><input type="checkbox" id="xr-t-1h" data-s>1h</label><input id="xr-v-1h" data-s inputmode="decimal" value="90" style="width:50px"><b>any</b></span>
+    <span class="gates" title="Very loud alarm when any coin has moved by at least this many percent over the last N minutes (rolling, about N to N+1 minutes). Works only on coins the scanner has loaded, so lower the 24h change minimum to catch early movers."><label class="ck"><input type="checkbox" id="pa-on" data-s checked><b>Price alarm</b></label><label>Timeframe<select id="pa-tf" data-s><option value="1m">1m</option><option value="3m">3m</option><option value="5m" selected>5m</option><option value="15m">15m</option><option value="30m">30m</option></select></label><label>Move %<input id="pa-pct" data-s inputmode="decimal" value="3" style="width:60px"></label><label>Direction<select id="pa-d" data-s><option value="u" selected>Up</option><option value="d">Down</option><option value="x">Either</option></select></label></span>
     <button id="vw" type="button">View: page</button>
     <label>Setup tag<input id="mt-tag" data-s value="A" style="width:84px"></label>
     <button id="rs" type="button">Results (0)</button>
@@ -266,11 +267,27 @@ function renderAlerts() {
   $('alerts').innerHTML = log.length ? '<div class="ah"><b>Alerts</b><button id="clr" type="button">Clear</button></div>' + log.map(a =>
     `<div class="al ${a.dir > 0 ? 'up' : 'dn'}" data-sym="${a.sym}">${new Date(a.time).toLocaleTimeString()} · <b>${a.sym}</b> ` + (a.kind === 'xr'
       ? `RSI hit ${a.rsi.toFixed(1)} on ${a.iv} (alarm at ${a.thr})`
+      : a.kind === 'pa'
+      ? `price ${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in ${a.iv} (alarm at ${a.thr}%)`
       : a.kind === 'os'
       ? `was oversold (RSI low ${a.low.toFixed(0)}), ${a.iv} MACD turned green ▲`
       : a.kind === 'ob'
       ? `was overbought (RSI peak ${a.peak.toFixed(0)}), ${a.iv} MACD turned red ▼`
       : `${a.iv} ${a.kind === 'macd' ? 'MACD' : 'Supertrend'} flipped ${a.dir > 0 ? '▲ up' : '▼ down'}`) + '</div>').join('') : '';
+}
+function priceAlarm(up) {
+  if (navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 120, 60, 120, 60, 400]);
+  if (!soundOn || !actx) return;
+  const t = actx.currentTime, comp = actx.createDynamicsCompressor(), master = actx.createGain();
+  comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.05;
+  master.gain.value = 4; master.connect(comp); comp.connect(actx.destination);
+  const fs = up ? [2000, 2700] : [750, 520];   // fast pager-style beeps: high pair for a price jump, low pair for a drop
+  for (let i = 0; i < 12; i++) {
+    const o = actx.createOscillator(), g = actx.createGain(), at = t + i * 0.15;
+    o.type = 'square'; o.frequency.value = fs[i % 2]; o.connect(g); g.connect(master);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.9, at + 0.01); g.gain.setValueAtTime(0.9, at + 0.09); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.11);
+    o.start(at); o.stop(at + 0.12);
+  }
 }
 function siren() {
   if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400, 150, 800]);
@@ -285,6 +302,23 @@ function siren() {
   });
 }
 const xrSet = new Set(); let xrBase = true;
+const paSet = new Set(); let paBase = true;
+function trackPA(coins, now, fresh) {
+  if (!$('pa-on').checked) return;
+  const tf0 = $('pa-tf').value, thr0 = num($('pa-pct').value), rules = thr0 !== null && thr0 > 0 ? [[tf0, parseInt(tf0, 10), thr0]] : [], mode = $('pa-d').value;
+  coins.forEach(c => rules.forEach(([tf, n, thr]) => {
+    const cl = c.s.c['1m'] && c.s.c['1m'].cl, px = c.s.price; if (!cl || cl.length <= n || !px) return;
+    const ref = cl[cl.length - n]; if (!ref) return;
+    const pct = (px / ref - 1) * 100, hit = mode === 'u' ? pct >= thr : mode === 'd' ? pct <= -thr : Math.abs(pct) >= thr, key = c.s.sym + '|' + tf;
+    if (hit) {
+      if (!paSet.has(key)) {
+        paSet.add(key);
+        if (!paBase) { fresh.push({ iv: tf, sym: c.s.sym, kind: 'pa', dir: pct >= 0 ? 1 : -1, time: now, pct, thr }); BOXES.forEach(b => flashAt.set(b.id + '|' + c.s.sym, now)); flashAt.set('all|' + c.s.sym, now); }
+      }
+    } else if (Math.abs(pct) < thr * 0.6) paSet.delete(key);
+  }));
+  if (coins.length) paBase = false;
+}
 function trackXR(coins, now, fresh) {
   if (!$('xr-on').checked) return;
   const rules = ['1m', '3m', '5m', '15m', '30m', '1h'].filter(tf => $('xr-t-' + tf).checked).map(tf => [tf, num($('xr-v-' + tf).value)]).filter(x => x[1] !== null), live = $('cmode').value === 'live';
@@ -786,6 +820,7 @@ function refresh() {
   trackOB(coins, now, fresh);
   trackOS(coins, now, fresh);
   trackXR(coins, now, fresh);
+  trackPA(coins, now, fresh);
   BOXES.forEach(b => {
     const f = cfg[b.id]; if (!f.on) return;
     coins.forEach(c => {
@@ -801,7 +836,7 @@ function refresh() {
   });
   if (coins.length) alertBase = false;
   if (alerted.size > 3000) for (const [k, t] of alerted) if (now - t > 3600000) alerted.delete(k);
-  if (fresh.length) { log = fresh.concat(log).slice(0, 8); renderAlerts(); if (fresh.some(a => a.kind === 'xr')) siren(); else beep(fresh.some(a => a.dir > 0)); }
+  if (fresh.length) { log = fresh.concat(log).slice(0, 8); renderAlerts(); const hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'); if (hasX) siren(); if (pa.length) { if (hasX) setTimeout(() => priceAlarm(pa[0].dir > 0), 3600); else priceAlarm(pa[0].dir > 0); } if (!hasX && !pa.length) beep(fresh.some(a => a.dir > 0)); }
   const mark = key => { seen.add(key); if (!matchedAt.has(key)) matchedAt.set(key, first ? 0 : now); };
   BOXES.forEach(b => {
     const el = $(b.id + '-res'), list = coins.filter(c => cfg[b.id].on && c.ok[b.id]);
@@ -962,7 +997,6 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <div class="alr"><b title="MACD histogram bars getting bigger">Hist ↗</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-e-${tf}" data-s>${tf}</label>`).join('')}</div>
   <div class="alr rr"><b title="RSI must sit between min and max">RSI</b>${OSTF.map(tf => `<span class="rg"><label class="ck"><input type="checkbox" id="al-r-${tf}" data-s>${tf}</label><input id="al-rmin-${tf}" data-s inputmode="decimal" placeholder="min"><input id="al-rmax-${tf}" data-s inputmode="decimal" placeholder="max"></span>`).join('')}</div></div>
   <div id="al-res"></div></section></div>`;
-
 const SAVE = 'moversCfg2';
 function saveCfg() { try { const o = {}; document.querySelectorAll('[data-s]').forEach(e => o[e.id] = e.type === 'checkbox' ? e.checked : e.value); localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) {} }
 try { const o = JSON.parse(localStorage.getItem(SAVE) || '{}'); document.querySelectorAll('[data-s]').forEach(e => { if (e.id in o) { if (e.type === 'checkbox') e.checked = o[e.id]; else e.value = o[e.id]; } }); if (o['xr-tf'] && !('xr-t-5m' in o)) { ['5m', '15m', '30m', '1h'].forEach(t => { const c = document.getElementById('xr-t-' + t); if (c) c.checked = t === o['xr-tf']; }); const v = document.getElementById('xr-v-' + o['xr-tf']); if (v && o['xr-rsi']) v.value = o['xr-rsi']; }
@@ -997,7 +1031,8 @@ let flOn = true; try { flOn = localStorage.getItem('moversFl') !== '0'; } catch 
 applyFl(flOn);
 let view = null, dashFl = false;
 try { view = localStorage.getItem('moversView'); } catch (e) {}
-if (view !== 'dash' && view !== 'page') view = matchMedia('(min-width:1000px) and (orientation:landscape)').matches ? 'dash' : 'page';function applyView() { document.body.classList.toggle('dash', view === 'dash'); $('vw').textContent = 'View: ' + (view === 'dash' ? 'dashboard' : 'page'); applyFl(view === 'dash' ? dashFl : flOn); }
+if (view !== 'dash' && view !== 'page') view = matchMedia('(min-width:1000px) and (orientation:landscape)').matches ? 'dash' : 'page';
+function applyView() { document.body.classList.toggle('dash', view === 'dash'); $('vw').textContent = 'View: ' + (view === 'dash' ? 'dashboard' : 'page'); applyFl(view === 'dash' ? dashFl : flOn); }
 applyView();
 applyUni();
 applyOiUi();
