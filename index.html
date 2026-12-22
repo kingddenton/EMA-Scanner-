@@ -82,10 +82,11 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .owr .tfc{margin:2px 5px 2px 0;font-variant-numeric:tabular-nums}
 .owlines{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));column-gap:16px}
 .owrow{cursor:pointer;padding:5px 0}
-.owl1,.owh{display:grid;grid-template-columns:minmax(0,1fr) 66px 96px 84px;column-gap:6px;align-items:center;font-size:12.5px;font-variant-numeric:tabular-nums}
-.owh{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu,#6b7a85);padding:2px 0 4px}.owh span:nth-child(n+2){text-align:center}
-.owl1 .owsym{display:flex;flex-direction:column;min-width:0;line-height:1.2}.owl1 .owsym .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.owl1 .owsym .sm{font-size:11px;margin-left:14px}
-.owl1 .tfc{margin:0;padding:1px 4px;font-size:11.5px;text-align:center;white-space:nowrap;justify-self:stretch}
+.owl1,.owh{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.1fr);column-gap:6px;align-items:center;font-size:14.5px;font-variant-numeric:tabular-nums}
+.owh{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu,#6b7a85);padding:2px 0 4px}.owh span{text-align:center}.owh span:first-child{text-align:left}
+.owl1 .owsym{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0;line-height:1.25}.owl1 .owsym .nm{white-space:nowrap}.owl1 .owsym .sm{font-size:12.5px}
+.owl1 .tfc{margin:0;padding:2px 3px;font-size:13.5px;text-align:center;white-space:nowrap;justify-self:stretch;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:760px){.owl1,.owh{grid-template-columns:repeat(4,minmax(0,1fr));font-size:15px}}
 .owmore{margin-top:4px;padding:2px 0 2px 14px}
 
 @media (max-width:640px){.row.ob{grid-template-columns:1fr 1fr 1fr}.row.ob>div:nth-child(4){grid-column:1/-1}.row.ob>div:nth-child(5){text-align:right}}
@@ -996,8 +997,8 @@ function connect(src) {
     w.onmessage = ev => {
       const m = JSON.parse(ev.data), k = (m.data ?? m).k; if (!k) return;
       const s = store.get(k.s.replace(/USDT$/, '')), b = s && s.c[k.i]; if (!b) return;
-      if (k.i === '1m') { s.price = +k.c; dirty = true; }
-      if (!k.x) b.live = { t: k.t, c: +k.c, h: +k.h, l: +k.l, q: +k.q };      if (k.x && k.t > b.lastT) {
+      if (k.i === '1m') { s.price = +k.c; dirty = true; }      if (!k.x) b.live = { t: k.t, c: +k.c, h: +k.h, l: +k.l, q: +k.q };
+      if (k.x && k.t > b.lastT) {
         b.live = null; b.cl.push(+k.c); b.h.push(+k.h); b.l.push(+k.l); b.q.push(+k.q);
         if (b.cl.length > 300) { b.cl.shift(); b.h.shift(); b.l.shift(); b.q.shift(); }
         b.lastT = k.t; dirty = true;
