@@ -38,6 +38,11 @@ button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--acc
 .up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--mute)}.pad{padding:8px 0}
 .chip{display:inline-block;padding:0 6px;border-radius:99px;font-size:11px;border:1px solid var(--warn);color:var(--warn);margin-left:6px}
 .alerts:empty{display:none}.alerts{background:var(--panel);border:1px solid var(--warn);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:13px}
+.acols{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:6px 14px;margin-top:4px}
+@media (min-width:900px){.acols{grid-template-columns:1fr 1fr 2fr 1fr 1fr}}
+.acol{min-width:0}.ach{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding-bottom:2px;margin-bottom:3px;font-size:12px}
+.ach b{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.alist{max-height:190px;overflow:auto;font-variant-numeric:tabular-nums}.alist .al{padding:2px 0}.alist .ai{font-size:11.5px}
 .ah{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.ah button{min-height:0;padding:2px 9px;font-size:12px;background:var(--panel);color:var(--ink);border-color:var(--line)}
 .al{padding:2px 0;font-variant-numeric:tabular-nums}
 #snd{background:var(--panel);color:var(--ink);border-color:var(--line)}#snd.on{background:var(--warn);color:#fff;border-color:var(--warn)}
@@ -53,7 +58,7 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .alr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.alr>b{min-width:52px;font-weight:500;font-size:13px}.alr .ck{font-size:12.5px;gap:3px}
 .alr.rr{align-items:flex-start}.rg{display:inline-flex;align-items:center;gap:4px;margin-right:6px}.rg input:not([type=checkbox]){width:42px;min-height:30px;padding:2px 4px;font-size:12.5px}
 .row .pcl{grid-column:1/-1;font-size:11.5px;margin-top:-3px}
-.trk{order:-1;grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start}
+.trk{order:-1;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 @media (max-width:1300px){.trk{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.trk{grid-template-columns:1fr}}
 .box.os{background:color-mix(in srgb,var(--up) 9%,var(--panel));border-color:color-mix(in srgb,var(--up) 45%,var(--line))}
@@ -63,13 +68,20 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .tfc.obarm{background:color-mix(in srgb,var(--up) 12%,transparent);border-color:color-mix(in srgb,var(--up) 35%,transparent);color:var(--up)}
 .tfc.obfire{background:color-mix(in srgb,var(--dn) 14%,transparent);border-color:color-mix(in srgb,var(--dn) 40%,transparent);color:var(--dn)}
 .tfc.fired{background:color-mix(in srgb,var(--up) 14%,transparent);border-color:color-mix(in srgb,var(--up) 40%,transparent);color:var(--up)}
-.box.ob,.box.al{background:color-mix(in srgb,var(--dn) 9%,var(--panel));border-color:color-mix(in srgb,var(--dn) 45%,var(--line))}
+.box.ob,.box.ow,.box.al{background:color-mix(in srgb,var(--dn) 9%,var(--panel));border-color:color-mix(in srgb,var(--dn) 45%,var(--line))}
 .obc.obl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 14px;margin-bottom:6px}
 .obc.obl input:not([type=checkbox]){width:84px;min-width:0}
 .obc.obl select{width:118px;min-width:0}
 .obc{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px;align-items:end}
 .obc select,.obc input:not([type=checkbox]){width:100%}
 .row.ob{grid-template-columns:1.2fr .9fr .9fr 2.2fr .5fr}
+.owsum{font-size:12px;margin:-2px 0 6px}.owset summary{cursor:pointer;font-size:12px;color:var(--mute);padding:2px 0}.owset .obl{margin-top:8px}
+.owrow .oh .tfc{margin:0}.owm{font-size:12px;margin:2px 0 4px}
+.owr{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 8px;align-items:baseline;padding:2px 0;border-top:1px dashed color-mix(in srgb,var(--line) 70%,transparent)}
+.owr>b{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.owr .tfc{margin:2px 5px 2px 0;font-variant-numeric:tabular-nums}
+.owlines{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));column-gap:16px}
+
 @media (max-width:640px){.row.ob{grid-template-columns:1fr 1fr 1fr}.row.ob>div:nth-child(4){grid-column:1/-1}.row.ob>div:nth-child(5){text-align:right}}
 #all-res .row.a,#al-res .row.a{grid-template-columns:1fr 1.6fr}
 body.nof .cf{display:none}
@@ -90,9 +102,9 @@ body.dash .bar select,body.dash .bar input,body.dash .bar button{min-height:34px
 body.dash .bar label{font-size:11px;gap:2px}
 body.dash .stats{display:inline-block;margin:0 14px 2px 0;font-size:12px}
 body.dash .err{margin:2px 0}
-body.dash .alerts{max-height:58px;overflow:auto;margin:2px 0;padding:4px 8px;font-size:12px}
+body.dash .alerts{overflow:hidden;margin:2px 0;padding:4px 8px;font-size:12px}body.dash .alist{max-height:78px}
 body.dash .boards{flex:1;min-height:0;grid-template-columns:repeat(30,minmax(0,1fr));grid-template-rows:minmax(0,30%) minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:4px;align-items:stretch}
-body.dash .trk{order:0;grid-column:1/-1;grid-row:1;grid-template-columns:1fr 1fr 1fr 1fr 1.35fr;gap:6px;min-height:0;align-items:stretch}
+body.dash .trk{order:0;grid-column:1/-1;grid-row:1;grid-template-columns:1fr 1fr 1.35fr;gap:6px;min-height:0;align-items:stretch}
 body.dash .trk .box{overflow:auto;min-height:0}
 body.dash .box.r1{grid-column:span 6}
 body.dash .box.r2{grid-column:span 5}
@@ -160,7 +172,7 @@ body:not(.oi-on) .oic{display:none}
   <div id="err" class="err" role="alert"></div>
   <div id="alerts" class="alerts" aria-live="polite"></div>
   <div class="boards" id="boards"></div>
-  <p class="note">Each row: coin and 24h change, indicator value, tags, volume. <b>M</b> is the MACD (12/26/9) histogram direction and how many candles it has stayed that way. <b>S</b> is Supertrend (10, 3) direction and candles since it flipped. Max candles 3 on Bullish MACD means it turned bullish within the last 3 candles. Volume is the USDT traded over the last 1, 3, 5, 15 or 60 minutes (closed 1m candles). Min and Max use the indicator's units. “new” marks coins that started matching in the last 30 seconds. HTF gates: tick one or more higher timeframes and every box below them only shows (and only alarms on) coins that pass the own filters of every ticked higher box, for example 15m MACD bullish and 1h Supertrend up. Alarms: set MACD alarm or ST alarm in a box to get a sound and a line in the Alerts list when a coin that passes that box flips on its latest closed candle. Tap the Sound button once so the browser allows audio. Use volume and indicator filters to keep alarms manageable. Boxes: the top row is 1m, 3m, 5m, 15m and 30m on a green background (bullish coins). The second row is 1h on green, the neutral 4h, and 5m, 15m, 30m and 1h on a red background (bearish coins, starting as MACD bearish and Supertrend down and not counted in Match in all). HTF gates are colour-aware: a green gate only filters the green boxes below it, a red gate only filters the red boxes below it, and the 4h gate filters every box below it, so the greens are gated together and the reds are gated together. “Count in Match in all” decides whether a box is required in the combined list; 4h starts unticked. Overbought tracker: for each ticked timeframe (15m, 30m, 1h) a coin whose RSI reaches the level (default 80) is tracked, one row per coin with a chip per timeframe showing the highest RSI and the current RSI (for example 5m 84 → 77): grey while waiting for the MACD to be bullish, green once it is, red with ▼ when it turns red, which also gives the alarm, an Alerts line and a flashing row. A coin is only tracked while it stays in the 24h movers list above, and tracking resets if you reload the page. Oversold tracker: for each ticked timeframe (15m, 30m, 1h) a coin whose RSI falls to the level (default 30) is tracked, one row per coin with a chip per timeframe showing the lowest RSI and the current RSI (for example 5m 28 → 31): grey while waiting for the MACD to go bearish, red once it has, green with ▲ when it turns green, which also gives the alarm, an Alerts line and a flashing row. Clear or lower 24h change min % at the top, otherwise falling coins never enter the scanner. Candle counts: Max candles shows only fresh moves (a trend that started within the last N candles). Min candles shows only mature ones (a trend already N or more candles old, for example Supertrend S▲8 or more); use both together for a window. The 4h box is for mature trends: it needs about 7 days of history, so very new listings are skipped there, and it is not part of Match in all until you tick it. Results log (Results button): every Overbought alarm is logged as a short idea and every Oversold alarm as a long idea, with the price at that moment, then measured 15 minutes, 1 hour and 4 hours later, giving a hit rate and average move per timeframe. MACD histogram dropdown (every box): Expanding keeps coins whose histogram bars grew on the latest candle (momentum building, shown as ↗ on the row); Contracting keeps coins whose bars shrank (momentum fading, shown as ↘). The number beside the arrow is how many candles in a row. The alignment box has the same two checks as ticks. Bearish alignment box (top row): tick Supertrend red, MACD red, shrinking histogram and an RSI range for any of 1m, 3m, 5m and 15m, and it lists every coin that passes all the ticked items at once. It is a check only, with no alarms. RSI alarm (top bar): tick any of 5m, 15m, 30m and 1h and give each its own minimum RSI. If ANY ticked timeframe has a coin at or above its minimum (OR logic), you get the very loud siren, a long vibration, an Alerts line and flashing rows. It uses the live price, so it can fire before the candle closes, and it fires once per coin and timeframe: the coin must fall back below its minimum before that timeframe can alarm again. Coins already above a minimum when you open the page or change a setting do not alarm. Tap Sound once so the browser allows audio. Closed candles only. Candles (top bar): Closed uses only finished candles, so a signal never disappears once shown. Live also counts the candle that is still forming, so signals appear earlier but can appear and vanish before that candle closes. Live needs the stream connected to stay current. Match signal log (Results button): every coin that newly joins Match in all enabled boxes is logged and judged by your target, stop and window (defaults +5% before -2% within 4 hours). Name your current filter set in Setup tag, change the tag when you change the filters, and the Results panel compares tags side by side. EMA 7/25/99 (each box): Bullish keeps coins where EMA 7 is above EMA 25 and EMA 99 sits below both, Bearish is the mirror. Crossed within N candles limits it to fresh crosses (1 means the cross is on the latest candle, and the row shows E▲3 for three candles since), min spread keeps flat, choppy crosses out, and min gap keeps coins hugging the 99 line out. Needs about 120 candles of history. Universe (top bar): 24h movers is the original list (coins whose 24h change is inside your min and max, biggest moves first). Top and bottom takes the N best and the N worst coins by 24h change, so 20 gives 40 coins. Open interest filter (top bar, Futures only, off by default): turn OI On and pick a window, a basis and a minimum and maximum % change. USD matches Coinglass's Binance table (it includes the price move), Coins is the pure change in contracts. OI adds up USDT-M, USDC-M and COIN-M including quarterlies, seeds about 41 hours of 5-minute history for each coin, then re-checks every 30 s to 5 min. The first loads take a minute or two, and until a coin has loaded it is hidden while a minimum or maximum is set. 1m and 3m changes need a few minutes of live checks. It covers the first 80 coins of your universe. Screening data, not advice.</p>
+  <p class="note">Each row: coin and 24h change, indicator value, tags, volume. <b>M</b> is the MACD (12/26/9) histogram direction and how many candles it has stayed that way. <b>S</b> is Supertrend (10, 3) direction and candles since it flipped. Max candles 3 on Bullish MACD means it turned bullish within the last 3 candles. Volume is the USDT traded over the last 1, 3, 5, 15 or 60 minutes (closed 1m candles). Min and Max use the indicator's units. “new” marks coins that started matching in the last 30 seconds. HTF gates: tick one or more higher timeframes and every box below them only shows (and only alarms on) coins that pass the own filters of every ticked higher box, for example 15m MACD bullish and 1h Supertrend up. Alarms: set MACD alarm or ST alarm in a box to get a sound and a line in the Alerts list when a coin that passes that box flips on its latest closed candle. Tap the Sound button once so the browser allows audio. Use volume and indicator filters to keep alarms manageable. Boxes: the top row is 1m, 3m, 5m, 15m and 30m on a green background (bullish coins). The second row is 1h on green, the neutral 4h, and 5m, 15m, 30m and 1h on a red background (bearish coins, starting as MACD bearish and Supertrend down and not counted in Match in all). HTF gates are colour-aware: a green gate only filters the green boxes below it, a red gate only filters the red boxes below it, and the 4h gate filters every box below it, so the greens are gated together and the reds are gated together. “Count in Match in all” decides whether a box is required in the combined list; 4h starts unticked. RSI 90 watch: a coin whose RSI reaches the level (default 90) on any ticked timeframe (5m, 15m, 30m, 1h) is added once, with a chip per timeframe showing its highest RSI. It stays listed after RSI falls back. Every time MACD on a ticked timeframe (15m and 30m by default, 3m and 5m optional) flips from green to red, a loud alarm sounds and a line is added to the Alerts panel with the MACD peak, Supertrend, OI, funding and volume context. It stays armed for the chosen time after the first red flip (default 24 hours), or is dropped if no red flip comes within the wait time. The list is saved in this browser. Results log (Results button): every RSI 90 watch red-flip alarm is logged as a short idea, with the price at that moment, then measured 15 minutes, 1 hour and 4 hours later, giving a hit rate and average move per timeframe. MACD histogram dropdown (every box): Expanding keeps coins whose histogram bars grew on the latest candle (momentum building, shown as ↗ on the row); Contracting keeps coins whose bars shrank (momentum fading, shown as ↘). The number beside the arrow is how many candles in a row. The alignment box has the same two checks as ticks. Bearish alignment box (top row): tick Supertrend red, MACD red, shrinking histogram and an RSI range for any of 1m, 3m, 5m and 15m, and it lists every coin that passes all the ticked items at once. It is a check only, with no alarms. RSI alarm (top bar): tick any of 5m, 15m, 30m and 1h and give each its own minimum RSI. If ANY ticked timeframe has a coin at or above its minimum (OR logic), you get the very loud siren, a long vibration, an Alerts line and flashing rows. It uses the live price, so it can fire before the candle closes, and it fires once per coin and timeframe: the coin must fall back below its minimum before that timeframe can alarm again. Coins already above a minimum when you open the page or change a setting do not alarm. Tap Sound once so the browser allows audio. Closed candles only. Candles (top bar): Closed uses only finished candles, so a signal never disappears once shown. Live also counts the candle that is still forming, so signals appear earlier but can appear and vanish before that candle closes. Live needs the stream connected to stay current. Match signal log (Results button): every coin that newly joins Match in all enabled boxes is logged and judged by your target, stop and window (defaults +5% before -2% within 4 hours). Name your current filter set in Setup tag, change the tag when you change the filters, and the Results panel compares tags side by side. EMA 7/25/99 (each box): Bullish keeps coins where EMA 7 is above EMA 25 and EMA 99 sits below both, Bearish is the mirror. Crossed within N candles limits it to fresh crosses (1 means the cross is on the latest candle, and the row shows E▲3 for three candles since), min spread keeps flat, choppy crosses out, and min gap keeps coins hugging the 99 line out. Needs about 120 candles of history. Universe (top bar): 24h movers is the original list (coins whose 24h change is inside your min and max, biggest moves first). Top and bottom takes the N best and the N worst coins by 24h change, so 20 gives 40 coins. Open interest filter (top bar, Futures only, off by default): turn OI On and pick a window, a basis and a minimum and maximum % change. USD matches Coinglass's Binance table (it includes the price move), Coins is the pure change in contracts. OI adds up USDT-M, USDC-M and COIN-M including quarterlies, seeds about 41 hours of 5-minute history for each coin, then re-checks every 30 s to 5 min. The first loads take a minute or two, and until a coin has loaded it is hidden while a minimum or maximum is set. 1m and 3m changes need a few minutes of live checks. It covers the first 80 coins of your universe. Screening data, not advice.</p>
 </div>
 <div id="resPanel" hidden><div class="resin"><div class="rh"><b>Results log</b><span><button id="resClr" type="button">Clear</button> <button id="resX" type="button">Close</button></span></div><div class="mtset"><label>Target %<input id="mt-T" data-s inputmode="decimal" value="5"></label><label>Stop %<input id="mt-S" data-s inputmode="decimal" value="2"></label><label>Window (hours)<input id="mt-W" data-s inputmode="decimal" value="4"></label><label>Leverage<input id="mt-L" data-s inputmode="decimal" value="20"></label></div>
 <div class="mtset"><label>Event target %<input id="ev-T" data-s inputmode="decimal" value="5"></label><label>Event stop %<input id="ev-S" data-s inputmode="decimal" value="2"></label><label>Event window (hours)<input id="ev-W" data-s inputmode="decimal" value="24"></label><label>RSI cross level<input id="r9-R" data-s inputmode="decimal" value="90"></label>
@@ -268,19 +280,19 @@ function pass(st, f, ind) {
   if (f.rv !== null && !(st.rv !== null && st.rv >= f.rv)) return false;
   return !(f.vol !== null && st.vol < f.vol);
 }
+const ALERT_COLS = [['xr', 'RSI alarm'], ['pa', 'Price alarm'], ['ow', 'RSI 90 watch'], ['macd', 'MACD flips'], ['st', 'Supertrend flips']], ALERT_KEEP = 8;
+function alertText(a) {
+  const when = new Date(a.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), head = `<span class="mu">${when}</span> <b>${a.sym}</b> `;
+  if (a.kind === 'xr') return head + `RSI ${a.rsi.toFixed(1)} on ${a.iv} <span class="mu">(alarm ${a.thr})</span>`;
+  if (a.kind === 'pa') return head + `${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in ${a.iv} <span class="mu">(alarm ${a.thr}%)</span>`;
+  if (a.kind === 'ow') { const rsiOn = a.hits ? OWTF_R.filter(t => a.hits[t]).map(t => `${t} ${Math.round(a.hits[t])}`).join(' · ') : `peak ${Math.round(a.peak)}`; return head + `<b>MACD ${a.iv} red ▼</b> <span class="mu">· flip #${a.n}</span><div class="mu ai">RSI reached 90 on: ${rsiOn} · armed until ${new Date(a.until).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>${a.info ? `<div class="mu ai">${a.info}</div>` : ''}`; }
+  return head + `${a.iv} ${a.dir > 0 ? '▲ up' : '▼ down'}`;
+}
 function renderAlerts() {
-  $('alerts').innerHTML = log.length ? '<div class="ah"><b>Alerts</b><button id="clr" type="button">Clear</button></div>' + log.map(a =>
-    `<div class="al ${a.dir > 0 ? 'up' : 'dn'}" data-sym="${a.sym}">${new Date(a.time).toLocaleTimeString()} · <b>${a.sym}</b> ` + (a.kind === 'xr'
-      ? `RSI hit ${a.rsi.toFixed(1)} on ${a.iv} (alarm at ${a.thr})`
-      : a.kind === 'ow'
-      ? `RSI ${Math.round(a.peak)} coin: ${a.iv} MACD flipped red ▼ (red flip #${a.n}, armed until ${new Date(a.until).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })})${a.info ? ' · ' + a.info : ''}`
-      : a.kind === 'pa'
-      ? `price ${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in ${a.iv} (alarm at ${a.thr}%)`
-      : a.kind === 'os'
-      ? `was oversold (RSI low ${a.low.toFixed(0)}), ${a.iv} MACD turned green ▲`
-      : a.kind === 'ob'
-      ? `was overbought (RSI peak ${a.peak.toFixed(0)}), ${a.iv} MACD turned red ▼`
-      : `${a.iv} ${a.kind === 'macd' ? 'MACD' : 'Supertrend'} flipped ${a.dir > 0 ? '▲ up' : '▼ down'}`) + '</div>').join('') : '';
+  $('alerts').innerHTML = log.length ? '<div class="ah"><b>Alerts</b><button id="clr" type="button">Clear</button></div><div class="acols">' + ALERT_COLS.map(([kind, name]) => {
+    const items = log.filter(a => a.kind === kind);
+    return `<div class="acol acol-${kind}"><div class="ach"><b>${name}</b><span class="mu">${items.length || ''}</span></div><div class="alist">${items.length ? items.map(a => `<div class="al ${a.dir > 0 ? 'up' : 'dn'}" data-sym="${a.sym}">${alertText(a)}</div>`).join('') : '<div class="mu">–</div>'}</div></div>`;
+  }).join('') + '</div>' : '';
 }
 function priceAlarm(up) {
   if (navigator.vibrate) navigator.vibrate([120, 60, 120, 60, 120, 60, 120, 60, 400]);
@@ -418,8 +430,8 @@ function renderRes() {
   const trkHtml = sigs.length ? `<div class="scr"><table><thead><tr><th>Setup</th><th>Signals</th><th>After 15m</th><th>After 1h</th><th>After 4h</th><th>Worst against you (4h)</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
     <p class="mu" style="margin:6px 0 14px">Hit rate is the share of signals where price moved your way. The line under it is the average move in your direction (negative means against you); n is how many were measured.</p>
     <b>Latest signals</b><div class="scr"><table><thead><tr><th>Time</th><th>Coin</th><th>Trade</th><th>Entry</th><th>15m</th><th>1h</th><th>4h</th></tr></thead><tbody>${recent}</tbody></table></div>
-    <p class="mu" style="margin-top:10px">Entry is the scanner's last price when the alarm fired. Fees, slippage and funding are not included. A dash means the page was closed when that time came, so it wasn't measured. Needs this page open to measure, and is saved in this browser. Small samples mislead, so wait for a few dozen signals before trusting a percentage.</p>` : '<p class="mu">No signals yet. One is recorded each time the Overbought tracker (short) or the Oversold tracker (long) fires its MACD alarm, then measured 15 minutes, 1 hour and 4 hours later.</p>';
-  $('resBody').innerHTML = mtHtml() + evHtml() + '<h3 style="margin:20px 0 6px;font-size:15px;font-weight:500">Tracker alarms (Overbought short, Oversold long)</h3>' + trkHtml;
+    <p class="mu" style="margin-top:10px">Entry is the scanner's last price when the alarm fired. Fees, slippage and funding are not included. A dash means the page was closed when that time came, so it wasn't measured. Needs this page open to measure, and is saved in this browser. Small samples mislead, so wait for a few dozen signals before trusting a percentage.</p>` : '<p class="mu">No signals yet. One is recorded each time the RSI 90 watch fires a red-flip alarm (short), then measured 15 minutes, 1 hour and 4 hours later.</p>';
+  $('resBody').innerHTML = mtHtml() + evHtml() + '<h3 style="margin:20px 0 6px;font-size:15px;font-weight:500">Tracker alarms (RSI 90 watch short)</h3>' + trkHtml;
 }
 const MKEY = 'moversMsigs';
 let msigs = [], mDirty = false, mBase = true, mReseed = false; const mState = new Map();
@@ -775,7 +787,7 @@ function trackOW(coins, now, fresh) {
         e.reds++; e.lastRed = now; e.lastRedTf = tf; e.lastAlarm[tf] = now; if (!e.firstRed) e.firstRed = now; owDirty = true;
         e.lastPeak = e.hp[tf] || null; e.hp[tf] = 0;
         flashAt.set('ow|' + e.sym, now);
-        fresh.push({ iv: tf, sym: e.sym, kind: 'ow', dir: -1, time: now, peak: Math.max(...Object.values(e.hits)), n: e.reds, until: e.firstRed + armMs, info: owInfo(e, c, tf) });
+        fresh.push({ iv: tf, sym: e.sym, kind: 'ow', dir: -1, time: now, peak: Math.max(...Object.values(e.hits)), hits: { ...e.hits }, n: e.reds, until: e.firstRed + armMs, info: owInfo(e, c, tf) });
         sigAdd('ow', tf, e.sym, c.s.price, now);
       }
     });
@@ -786,20 +798,22 @@ function trackOW(coins, now, fresh) {
 function renderOW(coins, now) {
   const on = $('ow-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000;
   const rows = [...owl.values()].sort((x, y) => (y.lastRed || 0) - (x.lastRed || 0) || y.since - x.since), nfo = rows.filter(r => flashOf('ow|' + r.sym) !== null).length;
-  $('ow-n').innerHTML = on ? rows.length + ' coins' + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
+  $('ow-n').innerHTML = on ? rows.length + (rows.length === 1 ? ' coin' : ' coins') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
+  $('ow-sum').textContent = on ? `RSI ≥ ${$('ow-rsi').value || '90'} on ${OWTF_R.filter(t => $('ow-r-' + t).checked).join(' ') || 'none'} · alarm on MACD red ${OWTF_M.filter(t => $('ow-m-' + t).checked).join(' ') || 'none'}` : '';
+  const chip = (t, cls, tip) => `<span class="tfc ${cls || ''}" title="${tip}">${t}</span>`, line = (name, chips) => chips.length ? `<div class="owr"><b>${name}</b><div>${chips.join('')}</div></div>` : '';
   $('ow-res').innerHTML = !on ? '<div class="mu pad">Switched off</div>' : rows.length ? rows.map(r => {
     const c = byS.get(r.sym), key = 'ow|' + r.sym, left = r.firstRed ? r.firstRed + armMs - now : r.since + waitMs - now, px = c && c.s.price;
-    const hits = OWTF_R.filter(tf => r.hits[tf]).map(tf => `<span class="tfc" title="RSI peak on ${tf}">${tf} ${Math.round(r.hits[tf])}</span>`).join('');
-    const macd = OWTF_M.filter(tf => $('ow-m-' + tf).checked).map(tf => { const st = c && c.st[tf]; return st ? `<span class="tfc ${st.bull ? 'obarm' : 'obfire'}" title="MACD ${tf} now">${tf} ${st.bull ? '▲ green' : '▼ red'}</span>` : ''; }).join('');
-    const status = r.firstRed ? `<span class="tfc obfire" title="Red flips so far; the last one was on ${r.lastRedTf}">${r.reds} red · last ${since(now - r.lastRed)} ago · armed ${since(Math.max(0, left))} left</span>` : `<span class="tfc" title="Waiting for the first MACD red flip">waiting for red · ${since(Math.max(0, left))} left</span>`;
-    const chip = (t, cls, tip) => `<span class="tfc ${cls || ''}" title="${tip}">${t}</span>`, x = [];
-    const stT = c && c.st['15m']; if (stT) x.push(chip(`ST 15m ${stT.dir < 0 ? '▼ red' : '▲ green'}`, stT.dir < 0 ? 'obfire' : 'obarm', 'Supertrend on 15m. Red means the trend has turned down.'));
-    const since0 = owPct(px, r.p0), fromHi = owPct(px, r.hi); if (since0 !== null) x.push(chip(`${sg(since0, 1)} since hit`, since0 >= 0 ? 'obarm' : 'obfire', 'Price now against the price when the coin joined the watch'));
-    if (fromHi !== null && r.hi) x.push(chip(`stop ref ${+(r.hi * 1.005).toPrecision(5)} (${sg(owPct(r.hi * 1.005, px), 1)})`, '', 'Reference level: the highest price since the hit plus 0.5%. The number in brackets is how far above the current price that is.'));
-    const o = c && c.oi && c.oi.ch; if (o && o['15m'] != null) x.push(chip(`OI 15m ${sg(o['15m'], 1)}${o['1h'] != null ? ' · 1h ' + sg(o['1h'], 1) : ''}`, o['15m'] < 0 ? 'obfire' : '', 'Open interest change in coins. Falling OI while price tops means longs are closing.'));
-    const f = fundMap.get(r.sym); if (f != null) x.push(chip(`fund ${sg(f * 100, 3)}`, f >= 0.0003 ? 'obfire' : '', 'Latest funding rate. A high positive number means longs are paying and the market is crowded long.'));
-    const r5 = c && c.st['5m'] && c.st['5m'].rv; if (r5 != null) x.push(chip(`vol 5m ${r5.toFixed(1)}×${r.rvPeak ? ' (peak ' + r.rvPeak.toFixed(1) + '×)' : ''}`, r.rvPeak >= 3 && r5 < r.rvPeak * 0.5 ? 'obfire' : '', 'Relative volume on 5m against its peak since the hit. A red chip means volume is fading.'));
-    return `<div class="row os${fc(key)}"${fs(key)}><div class="oh"><span><b>${r.sym}</b>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="mu">hit ${since(now - r.since)} ago</span></div><div class="tfs">${hits}${macd}${status}</div><div class="tfs">${x.join('')}</div></div>`;
+    const rsiC = OWTF_R.filter(tf => r.hits[tf]).map(tf => chip(`${tf} ${Math.round(r.hits[tf])}`, '', `RSI peak on ${tf}`));
+    const macdC = OWTF_M.filter(tf => $('ow-m-' + tf).checked).map(tf => { const st = c && c.st[tf]; return st ? chip(`${tf} ${st.bull ? '▲ green' : '▼ red'}`, st.bull ? 'obarm' : 'obfire', `MACD ${tf} now`) : ''; }).filter(Boolean);
+    const trendC = [], stT = c && c.st['15m']; if (stT) trendC.push(chip(`ST 15m ${stT.dir < 0 ? '▼ red' : '▲ green'}`, stT.dir < 0 ? 'obfire' : 'obarm', 'Supertrend on 15m. Red means the trend has turned down.'));
+    const r5 = c && c.st['5m'] && c.st['5m'].rv; if (r5 != null) trendC.push(chip(`vol 5m ${r5.toFixed(1)}×${r.rvPeak ? ' (peak ' + r.rvPeak.toFixed(1) + '×)' : ''}`, r.rvPeak >= 3 && r5 < r.rvPeak * 0.5 ? 'obfire' : '', 'Relative volume on 5m against its peak since the hit. Red means volume is fading.'));
+    const flowC = [], o = c && c.oi && c.oi.ch; if (o && o['15m'] != null) flowC.push(chip(`OI 15m ${sg(o['15m'], 1)}${o['1h'] != null ? ' · 1h ' + sg(o['1h'], 1) : ''}`, o['15m'] < 0 ? 'obfire' : '', 'Open interest change in coins. Falling OI while price tops means longs are closing.'));
+    const f = fundMap.get(r.sym); if (f != null) flowC.push(chip(`fund ${sg(f * 100, 3)}`, f >= 0.0003 ? 'obfire' : '', 'Latest funding rate. High and positive means the market is crowded long.'));
+    const priceC = [], since0 = owPct(px, r.p0); if (since0 !== null) priceC.push(chip(`${sg(since0, 1)} since hit`, since0 >= 0 ? 'obarm' : 'obfire', 'Price now against the price when the coin joined the watch'));
+    if (px && r.hi) priceC.push(chip(`stop ref ${+(r.hi * 1.005).toPrecision(5)} (${sg(owPct(r.hi * 1.005, px), 1)})`, '', 'Reference level: the highest price since the hit plus 0.5%. The bracket shows how far above the current price that is.'));
+    const pill = r.firstRed ? chip(`${r.reds} red ▼`, 'obfire', `Red flips so far. The last one was on ${r.lastRedTf}.`) : chip('waiting for red', '', 'Waiting for the first MACD red flip');
+    const meta = [`hit ${since(now - r.since)} ago`, r.firstRed ? `last red ${r.lastRedTf} ${since(now - r.lastRed)} ago` : '', `${r.firstRed ? 'armed' : 'drops in'} ${since(Math.max(0, left))}`].filter(Boolean).join(' · ');
+    return `<div class="row os owrow${fc(key)}"${fs(key)}><div class="oh"><span><b>${r.sym}</b>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}" title="24h change">${sg(c.chg, 1)}</span>` : ''}</span>${pill}</div><div class="owm mu">${meta}</div><div class="owlines">${line('RSI', rsiC)}${line('MACD', macdC)}${line('Trend', trendC)}${line('Flow', flowC)}${line('Price', priceC)}</div></div>`;
   }).join('') : '<div class="mu pad">No coin has reached the RSI level yet</div>';
 }
 function redAlarm() {
@@ -814,41 +828,7 @@ function redAlarm() {
     o.start(t); o.stop(t + 6 * 0.55 + 0.05);
   });
 }
-function trackOB(coins, now, fresh) {
-  const on = OSTF_OS.some(tf => $('ob-' + tf).checked), thr = num($('ob-rsi').value), ttl = (+$('ob-hrs').value || 4) * 3600000;
-  if (!on || thr === null) return;
-  const tfs = OSTF_OS.filter(tf => $('ob-' + tf).checked);
-  coins.forEach(c => tfs.forEach(tf => {
-    const st = c.st[tf]; if (!st) return;
-    const key = tf + '|' + c.s.sym;
-    if (st.rsi < thr) obCool.delete(key);
-    let e = ob.get(key);
-    if (!e) { if (st.rsi >= thr && !obCool.has(key)) { e = { tf, sym: c.s.sym, since: now, peak: st.rsi, armed: false, fired: 0 }; ob.set(key, e); } else return; }
-    if (e.fired) return;
-    if (st.rsi > e.peak) e.peak = st.rsi;
-    if (st.bull) e.armed = true;
-    else if (e.armed) { e.fired = now; flashAt.set('ob|' + e.sym, now); fresh.push({ iv: tf, sym: e.sym, kind: 'ob', dir: -1, time: now, peak: e.peak }); sigAdd('ob', tf, e.sym, c.s.price, now); }
-  }));
-  for (const [k, e] of ob) if (e.fired ? now - e.fired > 300000 : now - e.since > ttl) { ob.delete(k); obCool.add(k); }
-}
 const OSTF = ['1m', '3m', '5m', '15m'], OSTF_OS = ['15m', '30m', '1h'], ALLTF = ['1m', '3m', '5m', '15m', '30m', '1h'];
-function trackOS(coins, now, fresh) {
-  const on = OSTF_OS.some(tf => $('os-' + tf).checked), thr = num($('os-rsi').value), ttl = (+$('os-hrs').value || 4) * 3600000;
-  if (!on || thr === null) return;
-  const tfs = OSTF_OS.filter(tf => $('os-' + tf).checked);
-  coins.forEach(c => tfs.forEach(tf => {
-    const st = c.st[tf]; if (!st) return;
-    const key = tf + '|' + c.s.sym;
-    if (st.rsi > thr) osCool.delete(key);
-    let e = os.get(key);
-    if (!e) { if (st.rsi <= thr && !osCool.has(key)) { e = { tf, sym: c.s.sym, since: now, low: st.rsi, armed: false, fired: 0 }; os.set(key, e); } else return; }
-    if (e.fired) return;
-    if (st.rsi < e.low) e.low = st.rsi;
-    if (!st.bull) e.armed = true;
-    else if (e.armed) { e.fired = now; flashAt.set('os|' + e.sym, now); fresh.push({ iv: tf, sym: e.sym, kind: 'os', dir: 1, time: now, low: e.low }); sigAdd('os', tf, e.sym, c.s.price, now); }
-  }));
-  for (const [k, e] of os) if (e.fired ? now - e.fired > 300000 : now - e.since > ttl) { os.delete(k); osCool.add(k); }
-}
 function renderAL(coins) {
   const sel = k => OSTF.filter(tf => $('al-' + k + '-' + tf).checked), sts = sel('st'), ms = sel('m'), cs = sel('c'), cn = Math.max(1, num($('al-cn').value) || 1), es = sel('e'), en = Math.max(1, num($('al-en').value) || 1), fr = sel('f'), ga = sel('g'), rs = sel('r'), el = $('al-res'), ind = $('ind').value;
   const rg = Object.fromEntries(rs.map(tf => [tf, [num($('al-rmin-' + tf).value), num($('al-rmax-' + tf).value)]]));
@@ -858,41 +838,7 @@ function renderAL(coins) {
   $('al-n').textContent = list.length + ' coins';
   el.innerHTML = list.length ? list.map(c => `<div class="row a"><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span></div><div class="mu" style="text-align:right">${[...new Set([...sts, ...ms, ...cs, ...es, ...fr, ...ga, ...rs])].sort((a, b) => ALLTF.indexOf(a) - ALLTF.indexOf(b)).map(tf => c.st[tf].rsi.toFixed(1)).join(' · ')}</div></div>`).join('') : '<div class="mu pad">No coin lines up on everything ticked</div>';
 }
-function renderOS(coins, now) {
-  const on = OSTF_OS.some(tf => $('os-' + tf).checked), byS = new Map(coins.map(c => [c.s.sym, c])), g = new Map();
-  for (const e of os.values()) { if (!g.has(e.sym)) g.set(e.sym, []); g.get(e.sym).push(e); }
-  const rows = [...g].map(([sym, es]) => ({ sym, es: es.sort((x, y) => ALLTF.indexOf(x.tf) - ALLTF.indexOf(y.tf)), fired: Math.max(...es.map(e => e.fired)), since: Math.min(...es.map(e => e.since)), low: Math.min(...es.map(e => e.low)) }));
-  rows.sort((x, y) => y.fired - x.fired || y.since - x.since);
-  const nfs = rows.filter(r => flashOf('os|' + r.sym) !== null).length;
-  $('os-n').innerHTML = on ? rows.length + ' coins' + (nfs ? ` <span class="chip fl">${nfs} alert</span>` : '') : 'off';
-  $('os-res').innerHTML = !on ? '<div class="mu pad">Tick a timeframe to turn this tracker on</div>' : rows.length ? rows.map(r => {
-    const c = byS.get(r.sym), key = 'os|' + r.sym;
-    const chips = r.es.map(e => {
-      const st = c && c.st[e.tf], cls = e.fired ? 'fired' : e.armed ? 'armed' : '';
-      const tip = `${e.tf}: RSI low ${e.low.toFixed(1)}, now ${st ? st.rsi.toFixed(1) : '-'}, ` + (e.fired ? 'MACD turned green at ' + new Date(e.fired).toLocaleTimeString() : e.armed ? 'MACD bearish, waiting for it to turn green' : 'waiting for MACD to go bearish');
-      return `<span class="tfc ${cls}" title="${tip}">${e.tf} ${Math.round(e.low)} → ${st ? Math.round(st.rsi) : '–'}${e.fired ? ' ▲' : ''}</span>`;
-    }).join('');
-    return `<div class="row os${fc(key)}"${fs(key)}><div class="oh"><span><b>${r.sym}</b>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="mu">${since(now - r.since)}</span></div><div class="tfs">${chips}</div></div>`;
-  }).join('') : '<div class="mu pad">No coin has reached the RSI level yet</div>';
-}
 const since = ms => ms < 3600000 ? Math.max(1, Math.round(ms / 60000)) + 'm' : (ms / 3600000).toFixed(1) + 'h';
-function renderOB(coins, now) {
-  const on = OSTF_OS.some(tf => $('ob-' + tf).checked), byS = new Map(coins.map(c => [c.s.sym, c])), g = new Map();
-  for (const e of ob.values()) { if (!g.has(e.sym)) g.set(e.sym, []); g.get(e.sym).push(e); }
-  const rows = [...g].map(([sym, es]) => ({ sym, es: es.sort((x, y) => ALLTF.indexOf(x.tf) - ALLTF.indexOf(y.tf)), fired: Math.max(...es.map(e => e.fired)), since: Math.min(...es.map(e => e.since)) }));
-  rows.sort((x, y) => y.fired - x.fired || y.since - x.since);
-  const nfo = rows.filter(r => flashOf('ob|' + r.sym) !== null).length;
-  $('ob-n').innerHTML = on ? rows.length + ' coins' + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
-  $('ob-res').innerHTML = !on ? '<div class="mu pad">Tick a timeframe to turn this tracker on</div>' : rows.length ? rows.map(r => {
-    const c = byS.get(r.sym), key = 'ob|' + r.sym;
-    const chips = r.es.map(e => {
-      const st = c && c.st[e.tf], cls = e.fired ? 'obfire' : e.armed ? 'obarm' : '';
-      const tip = `${e.tf}: RSI peak ${e.peak.toFixed(1)}, now ${st ? st.rsi.toFixed(1) : '-'}, ` + (e.fired ? 'MACD turned red at ' + new Date(e.fired).toLocaleTimeString() : e.armed ? 'MACD bullish, waiting for it to turn red' : 'waiting for MACD to go bullish');
-      return `<span class="tfc ${cls}" title="${tip}">${e.tf} ${Math.round(e.peak)} → ${st ? Math.round(st.rsi) : '–'}${e.fired ? ' ▼' : ''}</span>`;
-    }).join('');
-    return `<div class="row os${fc(key)}"${fs(key)}><div class="oh"><span><b>${r.sym}</b>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="mu">${since(now - r.since)}</span></div><div class="tfs">${chips}</div></div>`;
-  }).join('') : '<div class="mu pad">No coin has reached the RSI level yet</div>';
-}
 function refresh() {
   const ind = $('ind').value, srt = $('sort').value === 'oi' && !oiActive() ? 'chg' : $('sort').value, cfg = {}, now = Date.now(), seen = new Set();
   BOXES.forEach(b => cfg[b.id] = readCfg(b.id));
@@ -912,9 +858,7 @@ function refresh() {
   const gates = BOXES.filter(b => $('htf-' + b.id) && $('htf-' + b.id).checked);
   if (gates.length) coins.forEach(c => { const base = { ...c.ok }; gates.forEach(g => BOXES.forEach(b => { if (gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) c.ok[b.id] = c.ok[b.id] && base[g.id]; })); });
   const fresh = [];
-  trackOB(coins, now, fresh);
   trackOW(coins, now, fresh);
-  trackOS(coins, now, fresh);
   trackXR(coins, now, fresh);
   trackPA(coins, now, fresh);
   BOXES.forEach(b => {
@@ -932,7 +876,7 @@ function refresh() {
   });
   if (coins.length) alertBase = false;
   if (alerted.size > 3000) for (const [k, t] of alerted) if (now - t > 3600000) alerted.delete(k);
-  if (fresh.length) { log = fresh.concat(log).slice(0, 8); renderAlerts(); const hasW = fresh.some(a => a.kind === 'ow'), hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'); let wait = 0; const play = (fn, ms) => { if (wait) setTimeout(fn, wait); else fn(); wait += ms; }; if (hasW) play(redAlarm, 3600); if (hasX) play(siren, 3600); if (pa.length) play(() => priceAlarm(pa[0].dir > 0), 2000); if (!hasW && !hasX && !pa.length) beep(fresh.some(a => a.dir > 0)); }
+  if (fresh.length) { const kept = {}; log = fresh.concat(log).filter(a => (kept[a.kind] = (kept[a.kind] || 0) + 1) <= ALERT_KEEP); renderAlerts(); const hasW = fresh.some(a => a.kind === 'ow'), hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'); let wait = 0; const play = (fn, ms) => { if (wait) setTimeout(fn, wait); else fn(); wait += ms; }; if (hasW) play(redAlarm, 3600); if (hasX) play(siren, 3600); if (pa.length) play(() => priceAlarm(pa[0].dir > 0), 2000); if (!hasW && !hasX && !pa.length) beep(fresh.some(a => a.dir > 0)); }
   const mark = key => { seen.add(key); if (!matchedAt.has(key)) matchedAt.set(key, first ? 0 : now); };
   BOXES.forEach(b => {
     const el = $(b.id + '-res'), list = coins.filter(c => cfg[b.id].on && c.ok[b.id]);
@@ -957,9 +901,7 @@ function refresh() {
   }).join('') : '<div class="mu pad">No coin passes every enabled box</div>';
   for (const k of [...matchedAt.keys()]) if (!seen.has(k)) matchedAt.delete(k);
   renderAL(coins);
-  renderOB(coins, now);
   renderOW(coins, now);
-  renderOS(coins, now);
   updSigs();
   updM(now);
   updE(now);
@@ -997,7 +939,8 @@ async function scan() {
           const c = {};
           await Promise.all(IVS.map(async iv => {
             const raw = await getJSON(`${src.rest}${src.p}klines?symbol=${t.symbol}&interval=${iv}&limit=${iv === '1m' ? 250 : 200}`), k = raw.slice(0, -1), f = raw[raw.length - 1];
-            c[iv] = { cl: k.map(x => +x[4]), h: k.map(x => +x[2]), l: k.map(x => +x[3]), q: k.map(x => +x[7]), lastT: k.length ? k[k.length - 1][0] : 0, live: f ? { t: f[0], c: +f[4], h: +f[2], l: +f[3], q: +f[7] } : null };          }));
+            c[iv] = { cl: k.map(x => +x[4]), h: k.map(x => +x[2]), l: k.map(x => +x[3]), q: k.map(x => +x[7]), lastT: k.length ? k[k.length - 1][0] : 0, live: f ? { t: f[0], c: +f[4], h: +f[2], l: +f[3], q: +f[7] } : null };
+          }));
           next.set(sym, { sym, c, price: +t.lastPrice, ...f });
         } catch (e) { failed++; }
       }
@@ -1054,8 +997,7 @@ function connect(src) {
     w.onclose = () => {
       if (gen !== wsGen) return;
       if (!opened) attempt();
-      else { setLive(false, 'disconnected, reconnecting…'); setTimeout(() => { if (gen === wsGen) { idx = 0; attempt(); } }, 3000); }
-    };
+      else { setLive(false, 'disconnected, reconnecting…'); setTimeout(() => { if (gen === wsGen) { idx = 0; attempt(); } }, 3000); }    };
   };
   attempt();
 }
@@ -1079,20 +1021,17 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="w2 oic">OI change window${SELECT(id + '-oiw', [['', 'Same as this box (' + b.iv + ')'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h'], ['4h', '4h'], ['24h', '24h']])}</label>
   <label class="oic">OI min %<input id="${id}-oimin" data-s inputmode="decimal" placeholder="Any"></label><label class="oic">OI max %<input id="${id}-oimax" data-s inputmode="decimal" placeholder="Any"></label>
   <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div id="${id}-res"></div></section>`; }).join('')
-  + `<div class="trk"><section class="box ob"><div class="bh"><b>Overbought tracker</b><span class="mu" id="ob-n"></span></div>
-  <div class="obc obl"><label>RSI at or above<input id="ob-rsi" data-s inputmode="decimal" value="80"></label>
-  <label>Stop tracking after${SELECT('ob-hrs', [['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['8', '8 hours'], ['24', '24 hours']], '4')}</label></div>
-  <div class="obc obl">${OSTF_OS.map(tf => `<label class="ck"><input type="checkbox" id="ob-${tf}" data-s checked>${tf}</label>`).join('')}</div><div id="ob-res"></div></section>`
-  + `<section class="box ob"><div class="bh"><b>RSI 90 watch</b><span class="mu" id="ow-n"></span></div>
+  + `<div class="trk">`
+  + `<section class="box ow"><div class="bh"><b>RSI 90 watch</b><span class="mu" id="ow-n"></span></div>
+  <div class="mu owsum" id="ow-sum"></div>
+  <div class="obc owset"><details><summary>Settings</summary>
   <div class="obc obl"><label class="ck"><input type="checkbox" id="ow-on" data-s checked>On</label><label>RSI at or above<input id="ow-rsi" data-s inputmode="decimal" value="90"></label>
   <label>Armed after first red${SELECT('ow-arm', [['4', '4 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '48 hours']], '24')}</label>
   <label>Wait for first red${SELECT('ow-wait', [['4', '4 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '48 hours']], '24')}</label></div>
   <div class="obc obl"><b class="mu">RSI on</b>${OWTF_R.map(tf => `<label class="ck"><input type="checkbox" id="ow-r-${tf}" data-s checked>${tf}</label>`).join('')}</div>
-  <div class="obc obl"><b class="mu">Alarm on MACD red</b>${OWTF_M.map(tf => `<label class="ck"><input type="checkbox" id="ow-m-${tf}" data-s${tf === '15m' || tf === '30m' ? ' checked' : ''}>${tf}</label>`).join('')}</div><div id="ow-res"></div></section>`
-  + `<section class="box os"><div class="bh"><b>Oversold tracker</b><span class="mu" id="os-n"></span></div>
-  <div class="obc obl"><label>RSI at or below<input id="os-rsi" data-s inputmode="decimal" value="30"></label>
-  <label>Stop tracking after${SELECT('os-hrs', [['1', '1 hour'], ['2', '2 hours'], ['4', '4 hours'], ['8', '8 hours'], ['24', '24 hours']], '4')}</label></div>
-  <div class="obc obl">${OSTF_OS.map(tf => `<label class="ck"><input type="checkbox" id="os-${tf}" data-s checked>${tf}</label>`).join('')}</div><div id="os-res"></div></section>
+  <div class="obc obl"><b class="mu">Alarm on MACD red</b>${OWTF_M.map(tf => `<label class="ck"><input type="checkbox" id="ow-m-${tf}" data-s${tf === '15m' || tf === '30m' ? ' checked' : ''}>${tf}</label>`).join('')}</div>
+  </details></div><div id="ow-res"></div></section>`
+  + `
   <section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>
   <section class="box al"><div class="bh"><b>Bearish alignment</b><span class="mu" id="al-n"></span></div>
   <div class="alg"><div class="alr"><b title="Supertrend is red (down)">ST red</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-st-${tf}" data-s>${tf}</label>`).join('')}</div>
