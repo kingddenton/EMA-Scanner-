@@ -81,6 +81,10 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .owr>b{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
 .owr .tfc{margin:2px 5px 2px 0;font-variant-numeric:tabular-nums}
 .owlines{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));column-gap:16px}
+.owrow{cursor:pointer;padding:5px 0}.owl1{display:flex;flex-wrap:wrap;align-items:center;gap:2px 7px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.owl1 .owsym{display:inline-flex;align-items:baseline;gap:5px;min-width:0}.owl1 .owsym .sm{font-size:11.5px}.owl1 .tfc{margin:0;padding:0 7px;font-size:11.5px}
+.owl1 .owm1{display:inline-flex;gap:6px;font-size:12px}.owl1>.tfc:last-child{margin-left:auto}
+.owmore{margin-top:4px;padding:2px 0 2px 14px}
 
 @media (max-width:640px){.row.ob{grid-template-columns:1fr 1fr 1fr}.row.ob>div:nth-child(4){grid-column:1/-1}.row.ob>div:nth-child(5){text-align:right}}
 #all-res .row.a,#al-res .row.a{grid-template-columns:1fr 1.6fr}
@@ -795,25 +799,28 @@ function trackOW(coins, now, fresh) {
   for (const [sym, e] of owl) if (e.firstRed ? now > e.firstRed + armMs : now > e.since + waitMs) { owl.delete(sym); owDirty = true; }
   if (owDirty) saveOW();
 }
+let owLast = [], owOpen = new Set();
 function renderOW(coins, now) {
+  owLast = coins;
   const on = $('ow-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000;
   const rows = [...owl.values()].sort((x, y) => (y.lastRed || 0) - (x.lastRed || 0) || y.since - x.since), nfo = rows.filter(r => flashOf('ow|' + r.sym) !== null).length;
   $('ow-n').innerHTML = on ? rows.length + (rows.length === 1 ? ' coin' : ' coins') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
-  $('ow-sum').textContent = on ? `RSI ≥ ${$('ow-rsi').value || '90'} on ${OWTF_R.filter(t => $('ow-r-' + t).checked).join(' ') || 'none'} · alarm on MACD red ${OWTF_M.filter(t => $('ow-m-' + t).checked).join(' ') || 'none'}` : '';
+  $('ow-sum').textContent = on ? `RSI ≥ ${$('ow-rsi').value || '90'} on ${OWTF_R.filter(t => $('ow-r-' + t).checked).join(' ') || 'none'} · alarm on MACD red ${OWTF_M.filter(t => $('ow-m-' + t).checked).join(' ') || 'none'} · tap a coin for details` : '';
   const chip = (t, cls, tip) => `<span class="tfc ${cls || ''}" title="${tip}">${t}</span>`, line = (name, chips) => chips.length ? `<div class="owr"><b>${name}</b><div>${chips.join('')}</div></div>` : '';
   $('ow-res').innerHTML = !on ? '<div class="mu pad">Switched off</div>' : rows.length ? rows.map(r => {
-    const c = byS.get(r.sym), key = 'ow|' + r.sym, left = r.firstRed ? r.firstRed + armMs - now : r.since + waitMs - now, px = c && c.s.price;
-    const rsiC = OWTF_R.filter(tf => r.hits[tf]).map(tf => chip(`${tf} ${Math.round(r.hits[tf])}`, '', `RSI peak on ${tf}`));
-    const macdC = OWTF_M.filter(tf => $('ow-m-' + tf).checked).map(tf => { const st = c && c.st[tf]; return st ? chip(`${tf} ${st.bull ? '▲ green' : '▼ red'}`, st.bull ? 'obarm' : 'obfire', `MACD ${tf} now`) : ''; }).filter(Boolean);
-    const trendC = [], stT = c && c.st['15m']; if (stT) trendC.push(chip(`ST 15m ${stT.dir < 0 ? '▼ red' : '▲ green'}`, stT.dir < 0 ? 'obfire' : 'obarm', 'Supertrend on 15m. Red means the trend has turned down.'));
-    const r5 = c && c.st['5m'] && c.st['5m'].rv; if (r5 != null) trendC.push(chip(`vol 5m ${r5.toFixed(1)}×${r.rvPeak ? ' (peak ' + r.rvPeak.toFixed(1) + '×)' : ''}`, r.rvPeak >= 3 && r5 < r.rvPeak * 0.5 ? 'obfire' : '', 'Relative volume on 5m against its peak since the hit. Red means volume is fading.'));
-    const flowC = [], o = c && c.oi && c.oi.ch; if (o && o['15m'] != null) flowC.push(chip(`OI 15m ${sg(o['15m'], 1)}${o['1h'] != null ? ' · 1h ' + sg(o['1h'], 1) : ''}`, o['15m'] < 0 ? 'obfire' : '', 'Open interest change in coins. Falling OI while price tops means longs are closing.'));
-    const f = fundMap.get(r.sym); if (f != null) flowC.push(chip(`fund ${sg(f * 100, 3)}`, f >= 0.0003 ? 'obfire' : '', 'Latest funding rate. High and positive means the market is crowded long.'));
-    const priceC = [], since0 = owPct(px, r.p0); if (since0 !== null) priceC.push(chip(`${sg(since0, 1)} since hit`, since0 >= 0 ? 'obarm' : 'obfire', 'Price now against the price when the coin joined the watch'));
-    if (px && r.hi) priceC.push(chip(`stop ref ${+(r.hi * 1.005).toPrecision(5)} (${sg(owPct(r.hi * 1.005, px), 1)})`, '', 'Reference level: the highest price since the hit plus 0.5%. The bracket shows how far above the current price that is.'));
-    const pill = r.firstRed ? chip(`${r.reds} red ▼`, 'obfire', `Red flips so far. The last one was on ${r.lastRedTf}.`) : chip('waiting for red', '', 'Waiting for the first MACD red flip');
-    const meta = [`hit ${since(now - r.since)} ago`, r.firstRed ? `last red ${r.lastRedTf} ${since(now - r.lastRed)} ago` : '', `${r.firstRed ? 'armed' : 'drops in'} ${since(Math.max(0, left))}`].filter(Boolean).join(' · ');
-    return `<div class="row os owrow${fc(key)}"${fs(key)}><div class="oh"><span><b>${r.sym}</b>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}" title="24h change">${sg(c.chg, 1)}</span>` : ''}</span>${pill}</div><div class="owm mu">${meta}</div><div class="owlines">${line('RSI', rsiC)}${line('MACD', macdC)}${line('Trend', trendC)}${line('Flow', flowC)}${line('Price', priceC)}</div></div>`;
+    const c = byS.get(r.sym), key = 'ow|' + r.sym, left = r.firstRed ? r.firstRed + armMs - now : r.since + waitMs - now, px = c && c.s.price, open = owOpen.has(r.sym);
+    const hitTfs = OWTF_R.filter(tf => r.hits[tf]), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
+    const stT = c && c.st['15m'], o = c && c.oi && c.oi.ch, f = fundMap.get(r.sym), r5 = c && c.st['5m'] && c.st['5m'].rv, since0 = owPct(px, r.p0);
+    // four confirmations that the top is turning: Supertrend red, OI falling, funding crowded, volume fading
+    const conf = [['Supertrend 15m red', stT ? stT.dir < 0 : null], ['OI 15m falling', o && o['15m'] != null ? o['15m'] < 0 : null], ['funding crowded', f != null ? f >= 0.0003 : null], ['volume fading', r5 != null && r.rvPeak >= 3 ? r5 < r.rvPeak * 0.5 : null]].filter(x => x[1] !== null);
+    const score = conf.filter(x => x[1]).length, confTip = conf.length ? conf.map(x => (x[1] ? '✓ ' : '✗ ') + x[0]).join(', ') : 'no confirmation data yet';
+    const macdS = macdTfs.map(tf => { const st = c && c.st[tf]; return st ? `<span class="${st.bull ? 'up' : 'dn'}" title="MACD ${tf} is ${st.bull ? 'green' : 'red'} now">${tf}${st.bull ? '▲' : '▼'}</span>` : ''; }).join(' ');
+    const status = r.firstRed ? chip(`${r.reds}▼ · ${since(Math.max(0, left))}`, 'obfire', `${r.reds} red flip(s); the last was on ${r.lastRedTf} ${since(now - r.lastRed)} ago. Armed for ${since(Math.max(0, left))} more.`) : chip(`wait · ${since(Math.max(0, left))}`, '', `Waiting for the first MACD red flip. Dropped in ${since(Math.max(0, left))} if none comes.`);
+    const tip = `${r.sym}: RSI reached 90 on ${hitTfs.map(t => t + ' ' + Math.round(r.hits[t])).join(', ')}. Confirmations: ${confTip}.`;
+    const flip = r.firstRed ? `<span class="tfc obfire" title="Latest MACD red flip: ${r.lastRedTf}, ${since(now - r.lastRed)} ago (${r.reds} so far)">${r.lastRedTf} ▼ ${since(now - r.lastRed)} ago</span>` : '<span class="tfc mu" title="No MACD red flip yet">no red yet</span>';
+    const one = `<div class="owl1" title="${tip}"><span class="owsym">${open ? '▾' : '▸'} <b>${r.sym}</b>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span>${flip}${status}</div>`;
+    const detail = open ? `<div class="owmore"><div class="owm mu">hit ${since(now - r.since)} ago${r.firstRed ? ` · last red ${r.lastRedTf} ${since(now - r.lastRed)} ago` : ''}</div><div class="owlines">${line('Score', conf.length ? [chip(`${score}/${conf.length}`, score >= 3 ? 'obfire' : '', confTip)] : [])}${line('RSI', hitTfs.map(tf => chip(`${tf} ${Math.round(r.hits[tf])}`, '', `RSI peak on ${tf}`)))}${line('MACD', macdTfs.map(tf => { const st = c && c.st[tf]; return st ? chip(`${tf} ${st.bull ? '▲ green' : '▼ red'}`, st.bull ? 'obarm' : 'obfire', `MACD ${tf} now`) : ''; }).filter(Boolean))}${line('Trend', [stT ? chip(`ST 15m ${stT.dir < 0 ? '▼ red' : '▲ green'}`, stT.dir < 0 ? 'obfire' : 'obarm', 'Supertrend on 15m') : '', r5 != null ? chip(`vol 5m ${r5.toFixed(1)}×${r.rvPeak ? ' (peak ' + r.rvPeak.toFixed(1) + '×)' : ''}`, r.rvPeak >= 3 && r5 < r.rvPeak * 0.5 ? 'obfire' : '', 'Relative volume on 5m against its peak since the hit') : ''].filter(Boolean))}${line('Flow', [o && o['15m'] != null ? chip(`OI 15m ${sg(o['15m'], 1)}${o['1h'] != null ? ' · 1h ' + sg(o['1h'], 1) : ''}`, o['15m'] < 0 ? 'obfire' : '', 'Open interest change in coins') : '', f != null ? chip(`fund ${sg(f * 100, 3)}`, f >= 0.0003 ? 'obfire' : '', 'Latest funding rate') : ''].filter(Boolean))}${line('Price', [since0 !== null ? chip(`${sg(since0, 1)} since hit`, since0 >= 0 ? 'obarm' : 'obfire', 'Price now against the price when the coin joined the watch') : '', px && r.hi ? chip(`stop ref ${+(r.hi * 1.005).toPrecision(5)} (${sg(owPct(r.hi * 1.005, px), 1)})`, '', 'Highest price since the hit plus 0.5%, and how far above the current price that is') : ''].filter(Boolean))}</div></div>` : '';
+    return `<div class="row os owrow${fc(key)}"${fs(key)} data-ow="${r.sym}">${one}${detail}</div>`;
   }).join('') : '<div class="mu pad">No coin has reached the RSI level yet</div>';
 }
 function redAlarm() {
@@ -990,14 +997,14 @@ function connect(src) {
       if (!k.x) b.live = { t: k.t, c: +k.c, h: +k.h, l: +k.l, q: +k.q };
       if (k.x && k.t > b.lastT) {
         b.live = null; b.cl.push(+k.c); b.h.push(+k.h); b.l.push(+k.l); b.q.push(+k.q);
-        if (b.cl.length > 300) { b.cl.shift(); b.h.shift(); b.l.shift(); b.q.shift(); }
-        b.lastT = k.t; dirty = true;
+        if (b.cl.length > 300) { b.cl.shift(); b.h.shift(); b.l.shift(); b.q.shift(); }        b.lastT = k.t; dirty = true;
       }
     };
     w.onclose = () => {
       if (gen !== wsGen) return;
       if (!opened) attempt();
-      else { setLive(false, 'disconnected, reconnecting…'); setTimeout(() => { if (gen === wsGen) { idx = 0; attempt(); } }, 3000); }    };
+      else { setLive(false, 'disconnected, reconnecting…'); setTimeout(() => { if (gen === wsGen) { idx = 0; attempt(); } }, 3000); }
+    };
   };
   attempt();
 }
@@ -1071,7 +1078,7 @@ $('snd').onclick = () => {
   $('snd').className = soundOn ? 'on' : ''; $('snd').textContent = '🔔 Sound: ' + (soundOn ? 'on' : 'off');
   if (soundOn) beep(true);
 };
-document.addEventListener('click', e => { if (e.target.id === 'clr') { log = []; renderAlerts(); } });
+document.addEventListener('click', e => { const ro = e.target.closest('.owrow[data-ow]'); if (ro) { const y = ro.dataset.ow; owOpen.has(y) ? owOpen.delete(y) : owOpen.add(y); renderOW(owLast, Date.now()); return; } if (e.target.id === 'clr') { log = []; renderAlerts(); } });
 setInterval(() => { if (dirty && store.size) refresh(); }, 1000);
 function applyFl(on) { document.body.classList.toggle('nof', !on); $('fl').textContent = 'Filters: ' + (on ? 'shown' : 'hidden'); }
 let flOn = true; try { flOn = localStorage.getItem('moversFl') !== '0'; } catch (e) {}
