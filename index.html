@@ -58,8 +58,7 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .alr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.alr>b{min-width:52px;font-weight:500;font-size:13px}.alr .ck{font-size:12.5px;gap:3px}
 .alr.rr{align-items:flex-start}.rg{display:inline-flex;align-items:center;gap:4px;margin-right:6px}.rg input:not([type=checkbox]){width:42px;min-height:30px;padding:2px 4px;font-size:12.5px}
 .row .pcl{grid-column:1/-1;font-size:11.5px;margin-top:-3px}
-.trk{order:-1;grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
-@media (max-width:1300px){.trk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.trk{order:-1;grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 @media (max-width:700px){.trk{grid-template-columns:1fr}}
 .box.os{background:color-mix(in srgb,var(--up) 9%,var(--panel));border-color:color-mix(in srgb,var(--up) 45%,var(--line))}
 .row.os{display:block}.row.os .oh{display:flex;justify-content:space-between;align-items:baseline}.row.os .tfs{margin-top:6px}
@@ -68,7 +67,7 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .tfc.obarm{background:color-mix(in srgb,var(--up) 12%,transparent);border-color:color-mix(in srgb,var(--up) 35%,transparent);color:var(--up)}
 .tfc.obfire{background:color-mix(in srgb,var(--dn) 14%,transparent);border-color:color-mix(in srgb,var(--dn) 40%,transparent);color:var(--dn)}
 .tfc.fired{background:color-mix(in srgb,var(--up) 14%,transparent);border-color:color-mix(in srgb,var(--up) 40%,transparent);color:var(--up)}
-.box.ob,.box.ow,.box.al{background:color-mix(in srgb,var(--dn) 9%,var(--panel));border-color:color-mix(in srgb,var(--dn) 45%,var(--line))}
+.box.ob,.box.ow,.box.xp,.box.al{background:color-mix(in srgb,var(--dn) 9%,var(--panel));border-color:color-mix(in srgb,var(--dn) 45%,var(--line))}
 .obc.obl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 14px;margin-bottom:6px}
 .obc.obl input:not([type=checkbox]){width:84px;min-width:0}
 .obc.obl select{width:118px;min-width:0}
@@ -87,6 +86,7 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .owl1 .owsym{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0;line-height:1.25}.owl1 .owsym .nm{white-space:nowrap}.owl1 .owsym .sm{font-size:12.5px}
 .owl1 .tfc{margin:0;padding:2px 3px;font-size:13.5px;text-align:center;white-space:nowrap;justify-self:stretch;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:760px){.owl1,.owh{grid-template-columns:repeat(4,minmax(0,1fr));font-size:15px}}
+.owtf{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin-right:10px}.owlv{width:68px;padding:3px 5px;font-size:13px;margin:0}
 .owmore{margin-top:4px;padding:2px 0 2px 14px}
 
 @media (max-width:640px){.row.ob{grid-template-columns:1fr 1fr 1fr}.row.ob>div:nth-child(4){grid-column:1/-1}.row.ob>div:nth-child(5){text-align:right}}
@@ -110,11 +110,13 @@ body.dash .bar label{font-size:11px;gap:2px}
 body.dash .stats{display:inline-block;margin:0 14px 2px 0;font-size:12px}
 body.dash .err{margin:2px 0}
 body.dash .alerts{overflow:hidden;margin:2px 0;padding:4px 8px;font-size:12px}body.dash .alist{max-height:78px}
-body.dash .boards{flex:1;min-height:0;grid-template-columns:repeat(30,minmax(0,1fr));grid-template-rows:minmax(0,30%) minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:4px;align-items:stretch}
-body.dash .trk{order:0;grid-column:1/-1;grid-row:1;grid-template-columns:1fr 1fr 1.35fr;gap:6px;min-height:0;align-items:stretch}
+body.dash .boards{flex:1;min-height:0;grid-template-columns:repeat(120,minmax(0,1fr));grid-template-rows:minmax(0,30%) minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:4px;align-items:stretch}
+body.dash .trk{order:0;grid-column:1/-1;grid-row:1;grid-template-columns:1fr 1.35fr;gap:6px;min-height:0;align-items:stretch}
 body.dash .trk .box{overflow:auto;min-height:0}
-body.dash .box.r1{grid-column:span 6}
-body.dash .box.r2{grid-column:span 5}
+body.dash .box.r1{grid-column:span 24}
+body.dash .box.r3{grid-column:span 20}
+body.dash .box.r4{grid-column:span 30}
+body.dash .box.r2{grid-column:span 15}
 body.dash .box{padding:6px;overflow:auto;min-height:0}
 body.dash .bh{position:sticky;top:0;background:inherit;z-index:1;margin-bottom:4px;font-size:14px}
 body.dash .ck{font-size:14px}
@@ -188,8 +190,8 @@ body:not(.oi-on) .oic{display:none}
 <script>
 const $ = id => document.getElementById(id);
 const SKIP = /^(USDC|FDUSD|TUSD|USDP|DAI|EUR|AEUR|BUSD|USDE|XUSD)/, LEV = /(UP|DOWN|BULL|BEAR)USDT$/, IVS = ['1m', '3m', '5m', '15m', '30m', '1h', '4h'], MIN = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240 },
-  BOXES = [{ id: '1m', iv: '1m', label: '1m ▲', side: 'g', cls: 'r1 bull' }, { id: '3m', iv: '3m', label: '3m ▲', side: 'g', cls: 'r1 bull' },
-    { id: '5m', iv: '5m', label: '5m ▲', vol: '100000', side: 'g', cls: 'r1 bull' }, { id: '15m', iv: '15m', label: '15m ▲', side: 'g', cls: 'r1 bull' }, { id: '30m', iv: '30m', label: '30m ▲', side: 'g', cls: 'r1 bull' },
+  BOXES = [{ id: '1m', iv: '1m', label: '1m ▲', side: 'g', cls: 'r2 bull' }, { id: '3m', iv: '3m', label: '3m ▲', side: 'g', cls: 'r3 bull' },
+    { id: '5m', iv: '5m', label: '5m ▲', vol: '100000', side: 'g', cls: 'r3 bull' }, { id: '15m', iv: '15m', label: '15m ▲', side: 'g', cls: 'r3 bull' }, { id: '30m', iv: '30m', label: '30m ▲', side: 'g', cls: 'r2 bull' },
     { id: '1h', iv: '1h', label: '1h ▲', side: 'g', cls: 'r2 bull' }, { id: '4h', iv: '4h', label: '4h', inall: false, cls: 'r2' },
     { id: '5mR', iv: '5m', label: '5m ▼', vol: '100000', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' }, { id: '15mR', iv: '15m', label: '15m ▼', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' },
     { id: '30mR', iv: '30m', label: '30m ▼', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' }, { id: '1hR', iv: '1h', label: '1h ▼', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' }],
@@ -327,7 +329,7 @@ function siren() {
     o.start(t); o.stop(t + 9 * 0.36 + 0.05);
   });
 }
-const xrSet = new Set(); let xrBase = true;
+const xrSet = new Set(); let xrBase = true; const xrl = new Map();
 const paSet = new Set(); let paBase = true;
 function trackPA(coins, now, fresh) {
   if (!$('pa-on').checked) return;
@@ -354,11 +356,16 @@ function trackXR(coins, now, fresh) {
     if (r >= thr) {
       if (!xrSet.has(key)) {
         xrSet.add(key);
-        if (!xrBase) { fresh.push({ iv: tf, sym, kind: 'xr', dir: -1, time: now, rsi: r, thr }); BOXES.forEach(b => flashAt.set(b.id + '|' + sym, now)); flashAt.set('all|' + sym, now); }
+        let e = xrl.get(sym); if (!e) { e = { sym, last: now, tfs: {}, now: {}, thr: {} }; xrl.set(sym, e); }
+        e.tfs[tf] = Math.max(e.tfs[tf] || 0, r); e.last = now;
+        if (!xrBase) { fresh.push({ iv: tf, sym, kind: 'xr', dir: -1, time: now, rsi: r, thr }); BOXES.forEach(b => flashAt.set(b.id + '|' + sym, now)); flashAt.set('all|' + sym, now); flashAt.set('xr|' + sym, now); }
       }
     } else if (r < thr - 1) xrSet.delete(key);
+    const e0 = xrl.get(sym); if (e0) { e0.now[tf] = r; e0.thr[tf] = thr; if (r > (e0.tfs[tf] || 0) && r >= thr) e0.tfs[tf] = r; }
   }));
   xrBase = false;
+  const keep = Math.max(1, parseInt($('xp-keep').value) || 10);
+  if (xrl.size > keep) [...xrl.values()].sort((a, b) => b.last - a.last).slice(keep).forEach(e => xrl.delete(e.sym));
 }
 function beep(up) {
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
@@ -765,12 +772,13 @@ function owInfo(e, c, tf) {   // the extra context shown with every red-flip ala
   return bits.join(' · ');
 }
 function trackOW(coins, now, fresh) {
-  const thr = num($('ow-rsi').value); if (!$('ow-on').checked || thr === null) return;
+  const gthr = num($('ow-rsi').value); if (!$('ow-on').checked) return;
+  const thrOf = tf => { const v = num($('ow-rv-' + tf).value); return v !== null ? v : gthr; };
   const rsiTfs = OWTF_R.filter(tf => $('ow-r-' + tf).checked), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
   const armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000, byS = new Map(coins.map(c => [c.s.sym, c]));
   if (owl.size) refreshFunding();
   coins.forEach(c => rsiTfs.forEach(tf => {
-    const st = c.st[tf]; if (!st) return;
+    const st = c.st[tf], thr = thrOf(tf); if (!st || thr === null) return;
     const sym = c.s.sym, k = tf + '|' + sym;
     if (st.rsi >= thr) {
       let e = owl.get(sym);
@@ -802,13 +810,23 @@ function trackOW(coins, now, fresh) {
   for (const [sym, e] of owl) if (e.firstRed ? now > e.firstRed + armMs : now > e.since + waitMs) { owl.delete(sym); owDirty = true; }
   if (owDirty) saveOW();
 }
+function renderXR(coins, now) {
+  const on = $('xr-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), rows = [...xrl.values()].sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('xr|' + r.sym) !== null).length;
+  $('xp-n').innerHTML = on ? rows.length + (rows.length === 1 ? ' coin' : ' coins') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
+  $('xp-sum').textContent = on ? 'Coins that hit an extreme RSI (the RSI alarm levels) · newest alert on top' : '';
+  $('xp-res').innerHTML = !on ? '<div class="mu pad">The RSI alarm is switched off. Tick it in the RSI alarm row.</div>' : rows.length ? '<div class="owh"><span>Coin</span><span>Peak RSI</span><span>Now</span><span>Fired</span></div>' + rows.map(r => {
+    const c = byS.get(r.sym), key = 'xr|' + r.sym, tfs = Object.keys(r.tfs).sort((a, b) => MIN[a] - MIN[b]), pk = tfs.reduce((m, t) => r.tfs[t] > m[1] ? [t, r.tfs[t]] : m, ['', 0]), nv = r.now[pk[0]], hot = flashOf(key) !== null;
+    const tip = `${r.sym}: RSI ${tfs.map(t => t + ' ' + Math.round(r.tfs[t])).join(', ')}` + (hot ? ' (just fired)' : '');
+    return `<div class="row os owrow${fc(key)}"${fs(key)}><div class="owl1" title="${tip}"><span class="owsym"><span class="nm"><b>${r.sym}</b></span>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="tfc" title="Highest RSI reached: ${tip}"><b>${Math.round(pk[1])}</b> ${pk[0]}${tfs.length > 1 ? ' +' + (tfs.length - 1) : ''}</span>${nv != null ? `<span class="tfc ${nv >= r.thr[pk[0]] ? 'obfire' : ''}" title="RSI now on ${pk[0]}">${Math.round(nv)}</span>` : '<span class="tfc mu">-</span>'}<span class="tfc ${hot ? 'obfire' : ''}" title="When the latest alert fired">${since(now - r.last)} ago</span></div></div>`;
+  }).join('') : '<div class="mu pad">No coin has hit an extreme RSI yet</div>';
+}
 let owLast = [], owOpen = new Set();
 function renderOW(coins, now) {
   owLast = coins;
   const on = $('ow-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000;
   const rows = [...owl.values()].sort((x, y) => (y.lastRed || 0) - (x.lastRed || 0) || y.since - x.since), nfo = rows.filter(r => flashOf('ow|' + r.sym) !== null).length;
   $('ow-n').innerHTML = on ? rows.length + (rows.length === 1 ? ' coin' : ' coins') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
-  $('ow-sum').textContent = on ? `RSI ≥ ${$('ow-rsi').value || '90'} on ${OWTF_R.filter(t => $('ow-r-' + t).checked).join(' ') || 'none'} · alarm on MACD red ${OWTF_M.filter(t => $('ow-m-' + t).checked).join(' ') || 'none'} · tap a coin for details` : '';
+  $('ow-sum').textContent = on ? `RSI ≥ ${OWTF_R.filter(t => $('ow-r-' + t).checked).map(t => t + ' ' + (num($('ow-rv-' + t).value) ?? ($('ow-rsi').value || '90'))).join(' · ') || 'none'} · alarm on MACD red ${OWTF_M.filter(t => $('ow-m-' + t).checked).join(' ') || 'none'} · tap a coin for details` : '';
   const chip = (t, cls, tip) => `<span class="tfc ${cls || ''}" title="${tip}">${t}</span>`, line = (name, chips) => chips.length ? `<div class="owr"><b>${name}</b><div>${chips.join('')}</div></div>` : '';
   $('ow-res').innerHTML = !on ? '<div class="mu pad">Switched off</div>' : rows.length ? '<div class="owh"><span>Coin</span><span>Peak RSI</span><span>Last red</span><span>Status</span></div>' + rows.map(r => {
     const c = byS.get(r.sym), key = 'ow|' + r.sym, left = r.firstRed ? r.firstRed + armMs - now : r.since + waitMs - now, px = c && c.s.price, open = owOpen.has(r.sym);
@@ -913,6 +931,7 @@ function refresh() {
   for (const k of [...matchedAt.keys()]) if (!seen.has(k)) matchedAt.delete(k);
   renderAL(coins);
   renderOW(coins, now);
+  renderXR(coins, now);
   updSigs();
   updM(now);
   updE(now);
@@ -997,7 +1016,8 @@ function connect(src) {
     w.onmessage = ev => {
       const m = JSON.parse(ev.data), k = (m.data ?? m).k; if (!k) return;
       const s = store.get(k.s.replace(/USDT$/, '')), b = s && s.c[k.i]; if (!b) return;
-      if (k.i === '1m') { s.price = +k.c; dirty = true; }      if (!k.x) b.live = { t: k.t, c: +k.c, h: +k.h, l: +k.l, q: +k.q };
+      if (k.i === '1m') { s.price = +k.c; dirty = true; }
+      if (!k.x) b.live = { t: k.t, c: +k.c, h: +k.h, l: +k.l, q: +k.q };
       if (k.x && k.t > b.lastT) {
         b.live = null; b.cl.push(+k.c); b.h.push(+k.h); b.l.push(+k.l); b.q.push(+k.q);
         if (b.cl.length > 300) { b.cl.shift(); b.h.shift(); b.l.shift(); b.q.shift(); }
@@ -1013,8 +1033,9 @@ function connect(src) {
   attempt();
 }
 
+const BORD = { '3m': 3, '5m': 4, '15m': 5, '1m': 6, '30m': 7 };
 const SELECT = (id, opts, d = '') => `<select id="${id}" data-s>${opts.map(o => `<option value="${o[0]}"${o[0] === d ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
-$('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class="box ${b.cls || ''}"><div class="bh"><label class="ck"><input type="checkbox" id="${id}-on" data-s checked><b>${b.label}</b></label><span class="mu" id="${id}-n"></span></div>
+$('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class="box ${b.cls || ''}" style="order:${BORD[b.id] || 8 + BOXES.indexOf(b)}"><div class="bh"><label class="ck"><input type="checkbox" id="${id}-on" data-s checked><b>${b.label}</b></label><span class="mu" id="${id}-n"></span></div>
   <div class="cf"><label>Price chg min %<input id="${id}-pmin" data-s inputmode="decimal"></label><label>Price chg max %<input id="${id}-pmax" data-s inputmode="decimal"></label>
   <label class="w2">Price change over last N candles<input id="${id}-pN" data-s inputmode="numeric" placeholder="1"></label>
   <label title="Only coins whose price is within this many percent of their recent high. Use it to find coins sitting at or near a top.">Max % below high<input id="${id}-dh" data-s inputmode="decimal" placeholder="Any"></label><label title="How many candles back the high is measured over. Blank means 30.">High over N candles<input id="${id}-dhN" data-s inputmode="numeric" placeholder="30"></label>
@@ -1032,17 +1053,20 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="w2 oic">OI change window${SELECT(id + '-oiw', [['', 'Same as this box (' + b.iv + ')'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h'], ['4h', '4h'], ['24h', '24h']])}</label>
   <label class="oic">OI min %<input id="${id}-oimin" data-s inputmode="decimal" placeholder="Any"></label><label class="oic">OI max %<input id="${id}-oimax" data-s inputmode="decimal" placeholder="Any"></label>
   <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div id="${id}-res"></div></section>`; }).join('')
-  + `<div class="trk">`
-  + `<section class="box ow"><div class="bh"><b>RSI 90 watch</b><span class="mu" id="ow-n"></span></div>
+  + `<section class="box xp r4" style="order:1"><div class="bh"><b>RSI extreme alert</b><span class="mu" id="xp-n"></span></div>
+  <div class="mu owsum" id="xp-sum"></div>
+  <div class="obc owset"><div class="obc obl"><label>Keep top<input id="xp-keep" data-s inputmode="numeric" value="10" style="width:60px"></label><span class="mu">coins</span></div></div><div id="xp-res"></div></section>`
+  + `<section class="box ow r4" style="order:2"><div class="bh"><b>RSI 90 watch</b><span class="mu" id="ow-n"></span></div>
   <div class="mu owsum" id="ow-sum"></div>
   <div class="obc owset"><details><summary>Settings</summary>
   <div class="obc obl"><label class="ck"><input type="checkbox" id="ow-on" data-s checked>On</label><label>RSI at or above<input id="ow-rsi" data-s inputmode="decimal" value="90"></label>
   <label>Armed after first red${SELECT('ow-arm', [['4', '4 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '48 hours']], '24')}</label>
   <label>Wait for first red${SELECT('ow-wait', [['4', '4 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '48 hours']], '24')}</label></div>
-  <div class="obc obl"><b class="mu">RSI on</b>${OWTF_R.map(tf => `<label class="ck"><input type="checkbox" id="ow-r-${tf}" data-s checked>${tf}</label>`).join('')}</div>
+  <div class="obc obl"><b class="mu">RSI on</b>${OWTF_R.map(tf => `<span class="owtf"><label class="ck"><input type="checkbox" id="ow-r-${tf}" data-s checked>${tf}</label><input type="number" class="owlv" id="ow-rv-${tf}" data-s placeholder="≥ RSI" title="RSI needed on ${tf} to join the watch. Empty uses the main level."></span>`).join('')}</div>
   <div class="obc obl"><b class="mu">Alarm on MACD red</b>${OWTF_M.map(tf => `<label class="ck"><input type="checkbox" id="ow-m-${tf}" data-s${tf === '15m' || tf === '30m' ? ' checked' : ''}>${tf}</label>`).join('')}</div>
   </details></div><div id="ow-res"></div></section>`
-  + `
+  + `<div class="trk">
+  
   <section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>
   <section class="box al"><div class="bh"><b>Bearish alignment</b><span class="mu" id="al-n"></span></div>
   <div class="alg"><div class="alr"><b title="Supertrend is red (down)">ST red</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-st-${tf}" data-s>${tf}</label>`).join('')}</div>
@@ -1106,7 +1130,7 @@ $('fl').onclick = () => { if (view === 'dash') { dashFl = !dashFl; applyFl(dashF
 document.addEventListener('click', e => {
   const a = e.target.closest('.al[data-sym]'); if (!a) return;
   const sym = a.dataset.sym, now = Date.now();
-  BOXES.forEach(b => flashAt.set(b.id + '|' + sym, now)); ['all', 'ob', 'os', 'ow'].forEach(k => flashAt.set(k + '|' + sym, now));
+  BOXES.forEach(b => flashAt.set(b.id + '|' + sym, now)); ['all', 'ob', 'os', 'ow', 'xr'].forEach(k => flashAt.set(k + '|' + sym, now));
   refresh();
   [...document.querySelectorAll('#boards .row b')].filter(x => x.textContent === sym).forEach(x => x.closest('.row').scrollIntoView({ block: 'nearest' }));
 });
