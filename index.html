@@ -76,6 +76,7 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .row.ob{grid-template-columns:1.2fr .9fr .9fr 2.2fr .5fr}
 .owsum{font-size:12px;margin:-2px 0 6px}
 .box.ow .cf label,.box.xp .cf label{display:flex;flex-direction:column;gap:2px}.box.ow .cf label.inl,.box.xp .cf label.inl{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}.cf label.inl input:not([type=checkbox]){width:72px}.box.ow .cf label>.ck{display:inline-flex;gap:4px;align-items:center}.rbtn{margin-left:auto;font-size:12px;padding:3px 9px;border-radius:6px}.rbtn.arm{background:#b42318;color:#fff;border-color:#b42318}
+.xfl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.xfl input[type=text],.xfl input:not([type=checkbox]){width:64px}.xfl select{width:auto}
 .owmx{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .reslist{max-height:880px;overflow:auto}.box.ow,.box.xp{container-type:inline-size}
 @container (max-width:380px){.owl1,.owh{font-size:12px;column-gap:3px;grid-template-columns:minmax(0,1.05fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1.2fr)}.owl1 .tfc{font-size:11px;padding:1px 2px}.owl1 .owsym .sm{font-size:11px}.owh{font-size:9.5px}}body.dash .reslist{max-height:none;overflow:visible}.owset summary{cursor:pointer;font-size:12px;color:var(--mute);padding:2px 0}.owset .obl{margin-top:8px}
@@ -399,12 +400,14 @@ function trackPA(coins, now, fresh) {
 }
 function trackXR(coins, now, fresh) {
   if (!$('xr-on').checked) return;
-  const rules = ['1m', '3m', '5m', '15m', '30m', '1h'].filter(tf => $('xr-t-' + tf).checked).map(tf => [tf, num($('xr-v-' + tf).value)]).filter(x => x[1] !== null), live = $('cmode').value === 'live';
+  const rules = ['1m', '3m', '5m', '15m', '30m', '1h'].filter(tf => $('xr-t-' + tf).checked).map(tf => [tf, num($('xr-v-' + tf).value)]).filter(x => x[1] !== null), live = $('cmode').value === 'live', fl = $('xf-on').checked && num($('xf-v').value) !== null ? [$('xf-tf').value, num($('xf-v').value)] : null;
   coins.forEach(c => rules.forEach(([tf, thr]) => {
     const st = c.st[tf]; if (!st || !c.s.price) return;
     const r = live ? rsi(st.cl) : rsi(st.cl.concat(c.s.price)), sym = c.s.sym, key = sym + '|' + tf;
+    // floor: a higher timeframe must also be at or above its RSI minimum, otherwise the coin does not qualify
+    const fs0 = fl && c.st[fl[0]], okF = !fl || (fs0 && (live ? rsi(fs0.cl) : rsi(fs0.cl.concat(c.s.price))) >= fl[1]);
     if (r >= thr) {
-      if (!xrSet.has(key)) {
+      if (!xrSet.has(key) && okF) {
         xrSet.add(key);
         let e = xrl.get(sym); if (!e) { e = { sym, last: now, tfs: {}, now: {}, thr: {} }; xrl.set(sym, e); }
         e.tfs[tf] = Math.max(e.tfs[tf] || 0, r); e.last = now;
@@ -895,7 +898,7 @@ function renderVA(coins, now) {
 function renderXR(coins, now) {
   const on = $('xr-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), all = [...xrl.values()], showMs = (+$('xp-show').value || 10) * 60000, rows = all.filter(r => now - r.last <= showMs).sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('xr|' + r.sym) !== null).length;
   $('xp-n').innerHTML = on ? rows.length + ' active' + (all.length > rows.length ? ` <span class="mu" title="Coins remembered but older than the display time">of ${all.length}</span>` : '') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
-  $('xp-sum').textContent = on ? 'Coins that hit the RSI levels above · newest alert on top' : '';
+  $('xp-sum').textContent = on ? 'Coins that hit the RSI levels above' + ($('xf-on').checked && $('xf-v').value ? ` · floor ${$('xf-tf').value} RSI ≥ ${$('xf-v').value}` : '') + ' · newest alert on top' : '';
   $('xp-res').innerHTML = !on ? '<div class="mu pad">Panel is off</div>' : rows.length ? '<div class="owh"><span>Coin</span><span>Peak RSI</span><span>Now</span><span>Fired</span></div>' + rows.map(r => {
     const c = byS.get(r.sym), key = 'xr|' + r.sym, tfs = Object.keys(r.tfs).sort((a, b) => MIN[a] - MIN[b]), pk = tfs.reduce((m, t) => r.tfs[t] > m[1] ? [t, r.tfs[t]] : m, ['', 0]), nv = r.now[pk[0]], hot = flashOf(key) !== null;
     const tip = `${r.sym}: RSI ${tfs.map(t => t + ' ' + Math.round(r.tfs[t])).join(', ')}` + (hot ? ' (just fired)' : '');
@@ -994,10 +997,10 @@ function refresh() {
     const el = $(b.id + '-res'), list = coins.filter(c => cfg[b.id].on && c.ok[b.id]);
     list.sort((x, y) => srt === 'oi' ? oiv(y) - oiv(x) : srt === 'chg' ? y.chg - x.chg : srt === 'rv' ? (y.st[b.iv].rv || 0) - (x.st[b.iv].rv || 0) : srt === 'vol' ? y.st[b.iv].vol - x.st[b.iv].vol : srt === 'rsi' ? y.st[b.iv].rsi - x.st[b.iv].rsi : srt === 'rsia' ? x.st[b.iv].rsi - y.st[b.iv].rsi : val(y.st[b.iv], ind) - val(x.st[b.iv], ind));
     list.sort((x, y) => (flashOf(b.id + '|' + y.s.sym) !== null) - (flashOf(b.id + '|' + x.s.sym) !== null));
-    const nfl = list.filter(c => flashOf(b.id + '|' + c.s.sym) !== null).length;
-    $(b.id + '-n').innerHTML = cfg[b.id].on ? list.length + ' coins' + (gates.some(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) ? ' · gated by ' + gates.filter(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]).map(g => g.label).join('+') : '') + (nfl ? ` <span class="chip fl">${nfl} alert</span>` : '') : 'off';
+    const nfl = list.filter(c => flashOf(b.id + '|' + c.s.sym) !== null).length;    $(b.id + '-n').innerHTML = cfg[b.id].on ? list.length + ' coins' + (gates.some(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) ? ' · gated by ' + gates.filter(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]).map(g => g.label).join('+') : '') + (nfl ? ` <span class="chip fl">${nfl} alert</span>` : '') : 'off';
     el.innerHTML = !cfg[b.id].on ? '<div class="mu pad">Box is off</div>' : list.length ? list.map(c => {
-      const t = c.st[b.iv], v = val(t, ind), key = b.id + '|' + c.s.sym, p = pcOf(t, cfg[b.id].pN); mark(key);      return `<div class="row${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="v ${vcls(v, ind)}">${fval(v, ind)}</div><div class="tg"><span class="${t.bull ? 'up' : 'dn'}">M${t.bull ? '▲' : '▼'}${t.streak}</span>${t.contr ? `<span class="mu" title="MACD histogram shrinking for ${t.contr} candles">↘${t.contr}</span>` : ''}${t.expd ? `<span class="mu" title="MACD histogram growing for ${t.expd} candles">↗${t.expd}</span>` : ''}<span class="${t.dir > 0 ? 'up' : 'dn'}">S${t.dir > 0 ? '▲' : '▼'}${t.ago}</span>${cfg[b.id].dh !== null ? `<span class="mu" title="Below the ${cfg[b.id].dhN || 30}-candle high">hi −${(hiDist(t, cfg[b.id].dhN) || 0).toFixed(1)}%</span>` : ''}${cfg[b.id].ema && t.eok ? `<span class="${t.esign > 0 ? 'up' : 'dn'}" title="EMA 7 ${t.esign > 0 ? 'above' : 'below'} EMA 25 for ${t.erun} candles; EMA 99 is ${t.e99 < Math.min(t.e7, t.e25) ? 'below both' : t.e99 > Math.max(t.e7, t.e25) ? 'above both' : 'between them'}">E${t.esign > 0 ? '▲' : '▼'}${t.erun}</span>` : ''}</div><div class="vl">${compact(t.vol)}${t.rv == null ? '' : `<span class="${t.rv >= 3 ? 'up' : 'mu'}" title="Volume vs this coin\'s normal"> ${t.rv.toFixed(1)}×</span>`}</div>${p === null ? '' : `<div class="pcl"><span class="${p >= 0 ? 'up' : 'dn'}">Δ ${sg(p, 1)}</span></div>`}${oiLine(c, cfg[b.id].oiw || b.iv)}</div>`;
+      const t = c.st[b.iv], v = val(t, ind), key = b.id + '|' + c.s.sym, p = pcOf(t, cfg[b.id].pN); mark(key);
+      return `<div class="row${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="v ${vcls(v, ind)}">${fval(v, ind)}</div><div class="tg"><span class="${t.bull ? 'up' : 'dn'}">M${t.bull ? '▲' : '▼'}${t.streak}</span>${t.contr ? `<span class="mu" title="MACD histogram shrinking for ${t.contr} candles">↘${t.contr}</span>` : ''}${t.expd ? `<span class="mu" title="MACD histogram growing for ${t.expd} candles">↗${t.expd}</span>` : ''}<span class="${t.dir > 0 ? 'up' : 'dn'}">S${t.dir > 0 ? '▲' : '▼'}${t.ago}</span>${cfg[b.id].dh !== null ? `<span class="mu" title="Below the ${cfg[b.id].dhN || 30}-candle high">hi −${(hiDist(t, cfg[b.id].dhN) || 0).toFixed(1)}%</span>` : ''}${cfg[b.id].ema && t.eok ? `<span class="${t.esign > 0 ? 'up' : 'dn'}" title="EMA 7 ${t.esign > 0 ? 'above' : 'below'} EMA 25 for ${t.erun} candles; EMA 99 is ${t.e99 < Math.min(t.e7, t.e25) ? 'below both' : t.e99 > Math.max(t.e7, t.e25) ? 'above both' : 'between them'}">E${t.esign > 0 ? '▲' : '▼'}${t.erun}</span>` : ''}</div><div class="vl">${compact(t.vol)}${t.rv == null ? '' : `<span class="${t.rv >= 3 ? 'up' : 'mu'}" title="Volume vs this coin\'s normal"> ${t.rv.toFixed(1)}×</span>`}</div>${p === null ? '' : `<div class="pcl"><span class="${p >= 0 ? 'up' : 'dn'}">Δ ${sg(p, 1)}</span></div>`}${oiLine(c, cfg[b.id].oiw || b.iv)}</div>`;
     }).join('') : '<div class="mu pad">No coins match these filters</div>';
   });
   const onb = BOXES.filter(b => cfg[b.id].on), on = onb.filter(b => cfg[b.id].inall), all = on.length ? coins.filter(c => on.every(b => c.ok[b.id])).sort((x, y) => srt === 'oi' ? oiv(y) - oiv(x) : srt === 'rsi' ? y.st[on[0].iv].rsi - x.st[on[0].iv].rsi : srt === 'rsia' ? x.st[on[0].iv].rsi - y.st[on[0].iv].rsi : y.chg - x.chg) : [];
@@ -1138,7 +1141,8 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="oic">OI min %<input id="${id}-oimin" data-s inputmode="decimal" placeholder="Any"></label><label class="oic">OI max %<input id="${id}-oimax" data-s inputmode="decimal" placeholder="Any"></label>
   <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div class="spc" id="${id}-spc"></div><div id="${id}-res"></div></section>`; }).join('')
   + `<section class="box xp r5" style="order:1"><div class="bh"><label class="ck" title="Very loud alarm when a coin has RSI at or above the level of a ticked timeframe"><input type="checkbox" id="xr-on" data-s checked><b>RSI extreme alert</b></label><span class="mu" id="xp-n"></span></div>
-  <div class="cf">${[['1m', 98, 0], ['3m', 97, 0], ['5m', 96, 1], ['15m', 94, 0], ['30m', 92, 0], ['1h', 90, 0]].map(([tf, v, on]) => `<label class="inl" title="Tick to alert on ${tf}. The box is the RSI a coin must reach on ${tf}."><span class="ck"><input type="checkbox" id="xr-t-${tf}" data-s${on ? ' checked' : ''}>${tf} ≥</span><input id="xr-v-${tf}" data-s inputmode="decimal" value="${v}"></label>`).join('')}
+  <div class="cf">${[['1m', 98, 0], ['3m', 97, 0], ['5m', 96, 1], ['15m', 94, 0], ['30m', 92, 0], ['1h', 90, 0]].map(([tf, v, on]) => `<label class="inl" title="Tick to alert on ${tf}. The box is the RSI a coin must reach on ${tf}."><span class="ck"><input type="checkbox" id="xr-t-${tf}" data-s${on ? ' checked' : ''}>${tf}</span><input id="xr-v-${tf}" data-s inputmode="decimal" value="${v}"></label>`).join('')}
+  <div class="w2 xfl" title="A coin only qualifies when this higher timeframe is also at or above this RSI. For example 30m at 80 stops a 1m spike on a coin that is not strong on 30m."><label class="ck"><input type="checkbox" id="xf-on" data-s checked>Floor: RSI on</label>${SELECT('xf-tf', [['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h']], '30m')}<span>at or above</span><input id="xf-v" data-s inputmode="decimal" value="80"></div>
   <label title="Each coin stays listed this many minutes after its latest alert">Show alerts for (minutes)<input id="xp-show" data-s inputmode="numeric" value="10"></label>
   <label title="How many of the latest coins to remember in the background">Remember last (coins)<input id="xp-keep" data-s inputmode="numeric" value="50"></label></div>
   <div class="mu owsum" id="xp-sum"></div>
@@ -1190,7 +1194,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'oiOn') { applyOiUi(); oiBlocked = false; oiPauseUntil = 0; oiFailed.clear(); if ($('oiOn').value !== '1') oiStore.clear(); else oiTick(); }
   if (e.target.id === 'mkt') oiStore.clear();
   if (RESCAN.includes(e.target.id)) mReseed = true;
-  if (e.target.id.startsWith('xr-') || e.target.id === 'cmode') { xrSet.clear(); xrBase = true; }
+  if (e.target.id.startsWith('xr-') || e.target.id.startsWith('xf-') || e.target.id === 'cmode') { xrSet.clear(); xrBase = true; }
   if (e.target.id.startsWith('va-') || e.target.id === 'cmode') { vaSet.clear(); vaBase = true; }
   if (e.target.id === 'cmode') alertBase = true;
   if (!RESCAN.includes(e.target.id) && store.size) { first = true; matchedAt.clear(); refresh(); }
