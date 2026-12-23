@@ -755,6 +755,7 @@ function applyOiUi() { document.body.classList.toggle('oi-on', $('oiOn').value =
 const OWTF_R = ['5m', '15m', '30m', '1h'], OWTF_M = ['3m', '5m', '15m', '30m'], OWKEY = 'moversOW';
 const owl = new Map(), owHot = new Set(); let owDirty = false;
 try { (JSON.parse(localStorage.getItem(OWKEY) || '[]')).forEach(e => { e.lastBull = {}; e.lastAlarm = e.lastAlarm || {}; owl.set(e.sym, e); }); } catch (e) {}
+const owBase = e => Math.max(e.firstRed || e.since, e.renewAt || 0);
 const saveOW = () => { try { localStorage.setItem(OWKEY, JSON.stringify([...owl.values()].map(({ lastBull, ...r }) => r))); owDirty = false; } catch (e) {} };
 const fundMap = new Map(); let fundAt = 0;
 function refreshFunding() {
@@ -773,18 +774,20 @@ function owInfo(e, c, tf) {   // the extra context shown with every red-flip ala
 }
 function trackOW(coins, now, fresh) {
   const gthr = num($('ow-rsi').value); if (!$('ow-on').checked) return;
+  const reLv = num($('ow-re').value);
   const thrOf = tf => { const v = num($('ow-rv-' + tf).value); return v !== null ? v : gthr; };
   const rsiTfs = OWTF_R.filter(tf => $('ow-r-' + tf).checked), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
   const armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000, byS = new Map(coins.map(c => [c.s.sym, c]));
   if (owl.size) refreshFunding();
   coins.forEach(c => rsiTfs.forEach(tf => {
-    const st = c.st[tf], thr = thrOf(tf); if (!st || thr === null) return;
-    const sym = c.s.sym, k = tf + '|' + sym;
+    const st = c.st[tf], thr0 = thrOf(tf); if (!st || thr0 === null) return;
+    const sym = c.s.sym, k = tf + '|' + sym, thr = thr0;
     if (st.rsi >= thr) {
       let e = owl.get(sym);
+      if (e && st.rsi >= thr0) { e.renewAt = now; if (e.armed === false) e.armed = true; owDirty = true; }
       if (!owHot.has(k)) {
         owHot.add(k);
-        if (!e) { e = { sym, since: now, hits: {}, firstRed: 0, reds: 0, lastRed: 0, lastRedTf: '', lastBull: {}, lastAlarm: {}, p0: c.s.price, hi: c.s.price, rvPeak: 0, hp: {}, lastPeak: null }; owl.set(sym, e); }
+        if (!e) { e = { sym, armed: true, since: now, hits: {}, firstRed: 0, reds: 0, lastRed: 0, lastRedTf: '', lastBull: {}, lastAlarm: {}, p0: c.s.price, hi: c.s.price, rvPeak: 0, hp: {}, lastPeak: null }; owl.set(sym, e); }
         e.hits[tf] = Math.max(e.hits[tf] || 0, st.rsi); owDirty = true;
       } else if (e && st.rsi > (e.hits[tf] || 0)) { e.hits[tf] = st.rsi; owDirty = true; }
     } else if (st.rsi < thr - 1) owHot.delete(k);
@@ -794,20 +797,22 @@ function trackOW(coins, now, fresh) {
     if (!e.p0) e.p0 = c.s.price; e.hp = e.hp || {}; e.rvPeak = e.rvPeak || 0;
     if (c.s.price > (e.hi || 0)) { e.hi = c.s.price; owDirty = true; }
     const r5 = c.st['5m'] && c.st['5m'].rv; if (r5 != null && r5 > e.rvPeak) { e.rvPeak = r5; owDirty = true; }
+    // alerts pause when RSI has fallen under the re-arm level on every ticked RSI timeframe, and resume once it climbs back to it
+    if (reLv !== null) { const mx = Math.max(-1, ...rsiTfs.map(tf => c.st[tf] ? c.st[tf].rsi : -1)); if (mx >= 0) { if (e.armed !== false && mx < reLv) { e.armed = false; owDirty = true; } else if (e.armed === false && mx >= reLv) { e.armed = true; owDirty = true; } } }
     macdTfs.forEach(tf => {
       const st = c.st[tf]; if (!st) return;
       if (st.bull && st.hist > (e.hp[tf] || 0)) e.hp[tf] = st.hist;
       const prev = e.lastBull[tf]; e.lastBull[tf] = st.bull;
-      if (prev === true && st.bull === false && now - (e.lastAlarm[tf] || 0) >= MIN[tf] * 60000) {
+      if (prev === true && st.bull === false && e.armed !== false && now - (e.lastAlarm[tf] || 0) >= MIN[tf] * 60000) {
         e.reds++; e.lastRed = now; e.lastRedTf = tf; e.lastAlarm[tf] = now; if (!e.firstRed) e.firstRed = now; owDirty = true;
         e.lastPeak = e.hp[tf] || null; e.hp[tf] = 0;
         flashAt.set('ow|' + e.sym, now);
-        fresh.push({ iv: tf, sym: e.sym, kind: 'ow', dir: -1, time: now, peak: Math.max(...Object.values(e.hits)), hits: { ...e.hits }, n: e.reds, until: e.firstRed + armMs, info: owInfo(e, c, tf) });
+        fresh.push({ iv: tf, sym: e.sym, kind: 'ow', dir: -1, time: now, peak: Math.max(...Object.values(e.hits)), hits: { ...e.hits }, n: e.reds, until: owBase(e) + armMs, info: owInfo(e, c, tf) });
         sigAdd('ow', tf, e.sym, c.s.price, now);
       }
     });
   }
-  for (const [sym, e] of owl) if (e.firstRed ? now > e.firstRed + armMs : now > e.since + waitMs) { owl.delete(sym); owDirty = true; }
+  for (const [sym, e] of owl) if (now > owBase(e) + (e.firstRed ? armMs : waitMs)) { owl.delete(sym); owDirty = true; }
   if (owDirty) saveOW();
 }
 function renderXR(coins, now) {
@@ -829,14 +834,14 @@ function renderOW(coins, now) {
   $('ow-sum').textContent = on ? `RSI ≥ ${OWTF_R.filter(t => $('ow-r-' + t).checked).map(t => t + ' ' + (num($('ow-rv-' + t).value) ?? ($('ow-rsi').value || '90'))).join(' · ') || 'none'} · alarm on MACD red ${OWTF_M.filter(t => $('ow-m-' + t).checked).join(' ') || 'none'} · tap a coin for details` : '';
   const chip = (t, cls, tip) => `<span class="tfc ${cls || ''}" title="${tip}">${t}</span>`, line = (name, chips) => chips.length ? `<div class="owr"><b>${name}</b><div>${chips.join('')}</div></div>` : '';
   $('ow-res').innerHTML = !on ? '<div class="mu pad">Switched off</div>' : rows.length ? '<div class="owh"><span>Coin</span><span>Peak RSI</span><span>Last red</span><span>Status</span></div>' + rows.map(r => {
-    const c = byS.get(r.sym), key = 'ow|' + r.sym, left = r.firstRed ? r.firstRed + armMs - now : r.since + waitMs - now, px = c && c.s.price, open = owOpen.has(r.sym);
+    const c = byS.get(r.sym), key = 'ow|' + r.sym, left = owBase(r) + (r.firstRed ? armMs : waitMs) - now, px = c && c.s.price, open = owOpen.has(r.sym);
     const hitTfs = OWTF_R.filter(tf => r.hits[tf]), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
     const stT = c && c.st['15m'], o = c && c.oi && c.oi.ch, f = fundMap.get(r.sym), r5 = c && c.st['5m'] && c.st['5m'].rv, since0 = owPct(px, r.p0);
     // four confirmations that the top is turning: Supertrend red, OI falling, funding crowded, volume fading
     const conf = [['Supertrend 15m red', stT ? stT.dir < 0 : null], ['OI 15m falling', o && o['15m'] != null ? o['15m'] < 0 : null], ['funding crowded', f != null ? f >= 0.0003 : null], ['volume fading', r5 != null && r.rvPeak >= 3 ? r5 < r.rvPeak * 0.5 : null]].filter(x => x[1] !== null);
     const score = conf.filter(x => x[1]).length, confTip = conf.length ? conf.map(x => (x[1] ? '✓ ' : '✗ ') + x[0]).join(', ') : 'no confirmation data yet';
     const macdS = macdTfs.map(tf => { const st = c && c.st[tf]; return st ? `<span class="${st.bull ? 'up' : 'dn'}" title="MACD ${tf} is ${st.bull ? 'green' : 'red'} now">${tf}${st.bull ? '▲' : '▼'}</span>` : ''; }).join(' ');
-    const status = r.firstRed ? chip(`${r.reds}▼ · ${since(Math.max(0, left))}`, 'obfire', `${r.reds} red flip(s); the last was on ${r.lastRedTf} ${since(now - r.lastRed)} ago. Armed for ${since(Math.max(0, left))} more.`) : chip(`wait · ${since(Math.max(0, left))}`, '', `Waiting for the first MACD red flip. Dropped in ${since(Math.max(0, left))} if none comes.`);
+    const status = r.firstRed ? chip(`${r.armed === false ? '⏸ ' : ''}${r.reds}▼ · ${since(Math.max(0, left))}`, r.armed === false ? '' : 'obfire', `${r.reds} red flip(s); the last was on ${r.lastRedTf} ${since(now - r.lastRed)} ago. Armed for ${since(Math.max(0, left))} more.`) : chip(`${r.armed === false ? '⏸ ' : ''}wait · ${since(Math.max(0, left))}`, '', `Waiting for the first MACD red flip. Dropped in ${since(Math.max(0, left))} if none comes.`);
     const tip = `${r.sym}: RSI reached 90 on ${hitTfs.map(t => t + ' ' + Math.round(r.hits[t])).join(', ')}. Confirmations: ${confTip}.`;
     const flip = r.firstRed ? `<span class="tfc obfire" title="Latest MACD red flip: ${r.lastRedTf}, ${since(now - r.lastRed)} ago (${r.reds} so far)">${r.lastRedTf} ▼ ${since(now - r.lastRed)}</span>` : '<span class="tfc mu" title="No MACD red flip yet">no red yet</span>';
     const pk = hitTfs.reduce((m, t) => r.hits[t] > m[1] ? [t, r.hits[t]] : m, ['', 0]), pkc = `<span class="tfc" title="Highest RSI since the coin joined the watch: ${Math.round(pk[1])} on ${pk[0]}. All: ${hitTfs.map(t => t + ' ' + Math.round(r.hits[t])).join(', ')}"><b>${Math.round(pk[1])}</b> ${pk[0]}</span>`;
@@ -1060,6 +1065,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <div class="mu owsum" id="ow-sum"></div>
   <div class="obc owset"><details><summary>Settings</summary>
   <div class="obc obl"><label class="ck"><input type="checkbox" id="ow-on" data-s checked>On</label><label>RSI at or above<input id="ow-rsi" data-s inputmode="decimal" value="90"></label>
+  <label title="Once a coin is on the watch, MACD red alerts pause when its RSI falls below this number and resume when it climbs back to it. After the timer runs out the coin needs the full level again. Empty means no pausing.">Re-arm alerts at RSI<input id="ow-re" data-s inputmode="decimal" value="65"></label>
   <label>Armed after first red${SELECT('ow-arm', [['4', '4 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '48 hours']], '24')}</label>
   <label>Wait for first red${SELECT('ow-wait', [['4', '4 hours'], ['12', '12 hours'], ['24', '24 hours'], ['48', '48 hours']], '24')}</label></div>
   <div class="obc obl"><b class="mu">RSI on</b>${OWTF_R.map(tf => `<span class="owtf"><label class="ck"><input type="checkbox" id="ow-r-${tf}" data-s checked>${tf}</label><input type="number" class="owlv" id="ow-rv-${tf}" data-s placeholder="≥ RSI" title="RSI needed on ${tf} to join the watch. Empty uses the main level."></span>`).join('')}</div>
