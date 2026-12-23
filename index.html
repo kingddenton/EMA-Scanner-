@@ -198,9 +198,9 @@ body:not(.oi-on) .oic{display:none}
 <script>
 const $ = id => document.getElementById(id);
 const SKIP = /^(USDC|FDUSD|TUSD|USDP|DAI|EUR|AEUR|BUSD|USDE|XUSD)/, LEV = /(UP|DOWN|BULL|BEAR)USDT$/, IVS = ['1m', '3m', '5m', '15m', '30m', '1h', '4h'], MIN = { '1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240 },
-  BOXES = [{ id: '1m', iv: '1m', label: '1m ▲', side: 'g', cls: 'r2 bull' }, { id: '3m', iv: '3m', label: '3m ▲', side: 'g', cls: 'r7 bull' },
-    { id: '5m', iv: '5m', label: '5m ▲', vol: '100000', side: 'g', cls: 'r7 bull' }, { id: '15m', iv: '15m', label: '15m ▲', side: 'g', cls: 'r8 bull' }, { id: '30m', iv: '30m', label: '30m ▲', side: 'g', cls: 'r2 bull' },
-    { id: '1h', iv: '1h', label: '1h ▲', side: 'g', cls: 'r2 bull' }, { id: '4h', iv: '4h', label: '4h', inall: false, cls: 'r2' },
+  BOXES = [{ id: '1m', iv: '1m', label: '1m ▲', side: 'g', cls: 'r2 bull' }, { id: '3m', iv: '3m', label: '3m ▲', side: 'g', cls: 'r2 bull' },
+    { id: '5m', iv: '5m', label: '5m ▲', vol: '100000', side: 'g', cls: 'r2 bull' }, { id: '15m', iv: '15m', label: '15m ▲', side: 'g', cls: 'r7 bull' }, { id: '30m', iv: '30m', label: '30m ▲', side: 'g', cls: 'r7 bull' },
+    { id: '1h', iv: '1h', label: '1h ▲', side: 'g', cls: 'r8 bull' }, { id: '4h', iv: '4h', label: '4h', inall: false, cls: 'r2' },
     { id: '5mR', iv: '5m', label: '5m ▼', vol: '100000', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' }, { id: '15mR', iv: '15m', label: '15m ▼', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' },
     { id: '30mR', iv: '30m', label: '30m ▼', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' }, { id: '1hR', iv: '1h', label: '1h ▼', macd: 's', sup: 'd', inall: false, side: 'r', cls: 'r2 bear' }],
   BX = Object.fromEntries(BOXES.map(b => [b.id, b]));
@@ -870,7 +870,7 @@ function trackOW(coins, now, fresh) {
 }
 // start the result lists of the two panels at the same height as the timeframe boxes beside them
 function alignRes() {
-  const pairs = ['xp', 'va', 'ow', '3m', '5m', '15m'].map(k => [k + '-spc', k + '-res']);
+  const pairs = ['xp', 'va', 'ow', '15m', '30m', '1h'].map(k => [k + '-spc', k + '-res']);
   pairs.forEach(([sp]) => { $(sp).style.height = '0px'; });
   const top = e => { const b = e.closest('.box'); return e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop; };
   const mx = Math.max(...pairs.map(([, r]) => top($(r))));
@@ -882,7 +882,7 @@ document.addEventListener('change', () => setTimeout(() => { try { alignRes(); }
 let lkBusy = false;
 document.addEventListener('scroll', e => {
   const t = e.target; if (lkBusy || !t || !t.classList || !t.classList.contains('box') || !document.body.classList.contains('dash') || !$('lk').checked) return;
-  const row = ['xp', 'ow', 'va'].map(k => document.querySelector('.box.' + k)).concat(['3m', '5m', '15m'].map(k => $(k + '-res').closest('.box')));
+  const row = ['xp', 'ow', 'va'].map(k => document.querySelector('.box.' + k)).concat(['15m', '30m', '1h'].map(k => $(k + '-res').closest('.box')));
   if (!row.includes(t)) return;
   lkBusy = true; row.forEach(b => { if (b !== t) b.scrollTop = t.scrollTop; }); requestAnimationFrame(() => { lkBusy = false; });
 }, true);
@@ -997,7 +997,8 @@ function refresh() {
     const el = $(b.id + '-res'), list = coins.filter(c => cfg[b.id].on && c.ok[b.id]);
     list.sort((x, y) => srt === 'oi' ? oiv(y) - oiv(x) : srt === 'chg' ? y.chg - x.chg : srt === 'rv' ? (y.st[b.iv].rv || 0) - (x.st[b.iv].rv || 0) : srt === 'vol' ? y.st[b.iv].vol - x.st[b.iv].vol : srt === 'rsi' ? y.st[b.iv].rsi - x.st[b.iv].rsi : srt === 'rsia' ? x.st[b.iv].rsi - y.st[b.iv].rsi : val(y.st[b.iv], ind) - val(x.st[b.iv], ind));
     list.sort((x, y) => (flashOf(b.id + '|' + y.s.sym) !== null) - (flashOf(b.id + '|' + x.s.sym) !== null));
-    const nfl = list.filter(c => flashOf(b.id + '|' + c.s.sym) !== null).length;    $(b.id + '-n').innerHTML = cfg[b.id].on ? list.length + ' coins' + (gates.some(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) ? ' · gated by ' + gates.filter(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]).map(g => g.label).join('+') : '') + (nfl ? ` <span class="chip fl">${nfl} alert</span>` : '') : 'off';
+    const nfl = list.filter(c => flashOf(b.id + '|' + c.s.sym) !== null).length;
+    $(b.id + '-n').innerHTML = cfg[b.id].on ? list.length + ' coins' + (gates.some(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) ? ' · gated by ' + gates.filter(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]).map(g => g.label).join('+') : '') + (nfl ? ` <span class="chip fl">${nfl} alert</span>` : '') : 'off';
     el.innerHTML = !cfg[b.id].on ? '<div class="mu pad">Box is off</div>' : list.length ? list.map(c => {
       const t = c.st[b.iv], v = val(t, ind), key = b.id + '|' + c.s.sym, p = pcOf(t, cfg[b.id].pN); mark(key);
       return `<div class="row${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="v ${vcls(v, ind)}">${fval(v, ind)}</div><div class="tg"><span class="${t.bull ? 'up' : 'dn'}">M${t.bull ? '▲' : '▼'}${t.streak}</span>${t.contr ? `<span class="mu" title="MACD histogram shrinking for ${t.contr} candles">↘${t.contr}</span>` : ''}${t.expd ? `<span class="mu" title="MACD histogram growing for ${t.expd} candles">↗${t.expd}</span>` : ''}<span class="${t.dir > 0 ? 'up' : 'dn'}">S${t.dir > 0 ? '▲' : '▼'}${t.ago}</span>${cfg[b.id].dh !== null ? `<span class="mu" title="Below the ${cfg[b.id].dhN || 30}-candle high">hi −${(hiDist(t, cfg[b.id].dhN) || 0).toFixed(1)}%</span>` : ''}${cfg[b.id].ema && t.eok ? `<span class="${t.esign > 0 ? 'up' : 'dn'}" title="EMA 7 ${t.esign > 0 ? 'above' : 'below'} EMA 25 for ${t.erun} candles; EMA 99 is ${t.e99 < Math.min(t.e7, t.e25) ? 'below both' : t.e99 > Math.max(t.e7, t.e25) ? 'above both' : 'between them'}">E${t.esign > 0 ? '▲' : '▼'}${t.erun}</span>` : ''}</div><div class="vl">${compact(t.vol)}${t.rv == null ? '' : `<span class="${t.rv >= 3 ? 'up' : 'mu'}" title="Volume vs this coin\'s normal"> ${t.rv.toFixed(1)}×</span>`}</div>${p === null ? '' : `<div class="pcl"><span class="${p >= 0 ? 'up' : 'dn'}">Δ ${sg(p, 1)}</span></div>`}${oiLine(c, cfg[b.id].oiw || b.iv)}</div>`;
@@ -1120,9 +1121,9 @@ function connect(src) {
   attempt();
 }
 
-const BORD = { '3m': 4, '5m': 5, '15m': 6, '1m': 7, '30m': 8 };
+const BORD = { '15m': 4, '30m': 5, '1h': 6, '1m': 7, '3m': 8, '5m': 9 };
 const SELECT = (id, opts, d = '') => `<select id="${id}" data-s>${opts.map(o => `<option value="${o[0]}"${o[0] === d ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
-$('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class="box ${b.cls || ''}" style="order:${BORD[b.id] || 9 + BOXES.indexOf(b)}"><div class="bh"><label class="ck"><input type="checkbox" id="${id}-on" data-s checked><b>${b.label}</b></label><span class="mu" id="${id}-n"></span></div>
+$('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class="box ${b.cls || ''}" style="order:${BORD[b.id] || 10 + BOXES.indexOf(b)}"><div class="bh"><label class="ck"><input type="checkbox" id="${id}-on" data-s checked><b>${b.label}</b></label><span class="mu" id="${id}-n"></span></div>
   <div class="cf"><label>Price chg min %<input id="${id}-pmin" data-s inputmode="decimal"></label><label>Price chg max %<input id="${id}-pmax" data-s inputmode="decimal"></label>
   <label class="w2">Price change over last N candles<input id="${id}-pN" data-s inputmode="numeric" placeholder="1"></label>
   <label title="Only coins whose price is within this many percent of their recent high. Use it to find coins sitting at or near a top.">Max % below high<input id="${id}-dh" data-s inputmode="decimal" placeholder="Any"></label><label title="How many candles back the high is measured over. Blank means 30.">High over N candles<input id="${id}-dhN" data-s inputmode="numeric" placeholder="30"></label>
