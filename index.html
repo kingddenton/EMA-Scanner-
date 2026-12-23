@@ -179,6 +179,7 @@ body:not(.oi-on) .oic{display:none}
     <label>Setup tag<input id="mt-tag" data-s value="A" style="width:84px"></label>
     <button id="rs" type="button">Results (0)</button>
     <button id="fl" type="button">Filters: shown</button>
+    <label class="ck gates" title="Scrolling one box of the top row scrolls the other five with it, so their result lists stay side by side"><input type="checkbox" id="lk" data-s checked><b>Link scroll</b></label>
     <button id="snd" type="button">🔔 Sound: off</button>
   </div>
   <div class="stats"><span id="live">Stream: not connected</span></div>
@@ -865,14 +866,22 @@ function trackOW(coins, now, fresh) {
 }
 // start the result lists of the two panels at the same height as the timeframe boxes beside them
 function alignRes() {
-  const pairs = [['xp-spc', 'xp-res'], ['va-spc', 'va-res'], ['ow-spc', 'ow-res']];
+  const pairs = ['xp', 'va', 'ow', '3m', '5m', '15m'].map(k => [k + '-spc', k + '-res']);
   pairs.forEach(([sp]) => { $(sp).style.height = '0px'; });
   const top = e => { const b = e.closest('.box'); return e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop; };
-  const mine = pairs.map(([, r]) => $(r)), tf = ['3m-res', '5m-res', '15m-res'].map(i => $(i)).filter(Boolean);
-  let mx = Math.max(...mine.map(top)); const mt = Math.max(...tf.map(top)); if (mt - mx <= 200) mx = Math.max(mx, mt);
+  const mx = Math.max(...pairs.map(([, r]) => top($(r))));
   pairs.forEach(([sp, rs]) => { const d = mx - top($(rs)); $(sp).style.height = (d > 0 ? d : 0) + 'px'; });
 }
 window.addEventListener('resize', () => { try { alignRes(); } catch (e) {} });
+document.addEventListener('change', () => setTimeout(() => { try { alignRes(); } catch (e) {} }, 0));
+// scrolling one box of the top row scrolls the other five with it, so the result lists stay side by side
+let lkBusy = false;
+document.addEventListener('scroll', e => {
+  const t = e.target; if (lkBusy || !t || !t.classList || !t.classList.contains('box') || !document.body.classList.contains('dash') || !$('lk').checked) return;
+  const row = ['xp', 'ow', 'va'].map(k => document.querySelector('.box.' + k)).concat(['3m', '5m', '15m'].map(k => $(k + '-res').closest('.box')));
+  if (!row.includes(t)) return;
+  lkBusy = true; row.forEach(b => { if (b !== t) b.scrollTop = t.scrollTop; }); requestAnimationFrame(() => { lkBusy = false; });
+}, true);
 function renderVA(coins, now) {
   const on = $('va-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), showMs = (+$('va-show').value || 10) * 60000, all = [...vaL.values()], rows = all.filter(r => now - r.last <= showMs).sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('va|' + r.sym) !== null).length;
   $('va-n').innerHTML = on ? rows.length + ' active' + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
@@ -1127,7 +1136,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label>MACD alarm${SELECT(id + '-am', [['', 'Off'], ['u', 'Flip up'], ['d', 'Flip down'], ['x', 'Either']])}</label><label>ST alarm${SELECT(id + '-as', [['', 'Off'], ['u', 'Flip up'], ['d', 'Flip down'], ['x', 'Either']])}</label>
   <label class="w2 oic">OI change window${SELECT(id + '-oiw', [['', 'Same as this box (' + b.iv + ')'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h'], ['4h', '4h'], ['24h', '24h']])}</label>
   <label class="oic">OI min %<input id="${id}-oimin" data-s inputmode="decimal" placeholder="Any"></label><label class="oic">OI max %<input id="${id}-oimax" data-s inputmode="decimal" placeholder="Any"></label>
-  <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div id="${id}-res"></div></section>`; }).join('')
+  <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div class="spc" id="${id}-spc"></div><div id="${id}-res"></div></section>`; }).join('')
   + `<section class="box xp r5" style="order:1"><div class="bh"><label class="ck" title="Very loud alarm when a coin has RSI at or above the level of a ticked timeframe"><input type="checkbox" id="xr-on" data-s checked><b>RSI extreme alert</b></label><span class="mu" id="xp-n"></span></div>
   <div class="cf">${[['1m', 98, 0], ['3m', 97, 0], ['5m', 96, 1], ['15m', 94, 0], ['30m', 92, 0], ['1h', 90, 0]].map(([tf, v, on]) => `<label class="inl" title="Tick to alert on ${tf}. The box is the RSI a coin must reach on ${tf}."><span class="ck"><input type="checkbox" id="xr-t-${tf}" data-s${on ? ' checked' : ''}>${tf} ≥</span><input id="xr-v-${tf}" data-s inputmode="decimal" value="${v}"></label>`).join('')}
   <label class="w2" title="How many of the latest coins to remember. The list shows 20 and the rest scrolls.">Keep last (coins)<input id="xp-keep" data-s inputmode="numeric" value="50"></label></div>
