@@ -75,7 +75,8 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .obc select,.obc input:not([type=checkbox]){width:100%}
 .row.ob{grid-template-columns:1.2fr .9fr .9fr 2.2fr .5fr}
 .owsum{font-size:12px;margin:-2px 0 6px}
-.box.ow .cf label,.box.xp .cf label{display:flex;flex-direction:column;gap:2px}.box.ow .cf label.inl,.box.xp .cf label.inl{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}.cf label.inl input:not([type=checkbox]){width:72px}.box.ow .cf label>.ck{display:inline-flex;gap:4px;align-items:center}.owmx{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.box.ow .cf label,.box.xp .cf label{display:flex;flex-direction:column;gap:2px}.box.ow .cf label.inl,.box.xp .cf label.inl{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}.cf label.inl input:not([type=checkbox]){width:72px}.box.ow .cf label>.ck{display:inline-flex;gap:4px;align-items:center}.rbtn{margin-left:auto;font-size:12px;padding:3px 9px;border-radius:6px}.rbtn.arm{background:#b42318;color:#fff;border-color:#b42318}
+.owmx{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
 .reslist{max-height:880px;overflow:auto}.box.ow,.box.xp{container-type:inline-size}
 @container (max-width:380px){.owl1,.owh{font-size:12px;column-gap:3px;grid-template-columns:minmax(0,1.05fr) minmax(0,.85fr) minmax(0,1fr) minmax(0,1.2fr)}.owl1 .tfc{font-size:11px;padding:1px 2px}.owl1 .owsym .sm{font-size:11px}.owh{font-size:9.5px}}body.dash .reslist{max-height:none;overflow:visible}.owset summary{cursor:pointer;font-size:12px;color:var(--mute);padding:2px 0}.owset .obl{margin-top:8px}
 .owrow .oh .tfc{margin:0}.owm{font-size:12px;margin:2px 0 4px}
@@ -892,14 +893,14 @@ function renderVA(coins, now) {
   }).join('') : `<div class="mu pad">${all.length ? 'No active spike right now' : 'No volume spike yet'}</div>`;
 }
 function renderXR(coins, now) {
-  const on = $('xr-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), rows = [...xrl.values()].sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('xr|' + r.sym) !== null).length;
-  $('xp-n').innerHTML = on ? rows.length + (rows.length === 1 ? ' coin' : ' coins') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
+  const on = $('xr-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), all = [...xrl.values()], showMs = (+$('xp-show').value || 10) * 60000, rows = all.filter(r => now - r.last <= showMs).sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('xr|' + r.sym) !== null).length;
+  $('xp-n').innerHTML = on ? rows.length + ' active' + (all.length > rows.length ? ` <span class="mu" title="Coins remembered but older than the display time">of ${all.length}</span>` : '') + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
   $('xp-sum').textContent = on ? 'Coins that hit the RSI levels above · newest alert on top' : '';
   $('xp-res').innerHTML = !on ? '<div class="mu pad">Panel is off</div>' : rows.length ? '<div class="owh"><span>Coin</span><span>Peak RSI</span><span>Now</span><span>Fired</span></div>' + rows.map(r => {
     const c = byS.get(r.sym), key = 'xr|' + r.sym, tfs = Object.keys(r.tfs).sort((a, b) => MIN[a] - MIN[b]), pk = tfs.reduce((m, t) => r.tfs[t] > m[1] ? [t, r.tfs[t]] : m, ['', 0]), nv = r.now[pk[0]], hot = flashOf(key) !== null;
     const tip = `${r.sym}: RSI ${tfs.map(t => t + ' ' + Math.round(r.tfs[t])).join(', ')}` + (hot ? ' (just fired)' : '');
     return `<div class="row os owrow${fc(key)}"${fs(key)}><div class="owl1" title="${tip}"><span class="owsym"><span class="nm"><b>${r.sym}</b></span>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="tfc" title="Highest RSI reached: ${tip}"><b>${Math.round(pk[1])}</b> ${pk[0]}${tfs.length > 1 ? ' +' + (tfs.length - 1) : ''}</span>${nv != null ? `<span class="tfc ${nv >= r.thr[pk[0]] ? 'obfire' : ''}" title="RSI now on ${pk[0]}">${Math.round(nv)}</span>` : '<span class="tfc mu">-</span>'}<span class="tfc ${hot ? 'obfire' : ''}" title="When the latest alert fired">${since(now - r.last)} ago</span></div></div>`;
-  }).join('') : '<div class="mu pad">No coin has hit an extreme RSI yet</div>';
+  }).join('') : `<div class="mu pad">${all.length ? 'No active alert right now' : 'No coin has hit an extreme RSI yet'}</div>`;
 }
 let owLast = [], owOpen = new Set();
 function renderOW(coins, now) {
@@ -996,8 +997,7 @@ function refresh() {
     const nfl = list.filter(c => flashOf(b.id + '|' + c.s.sym) !== null).length;
     $(b.id + '-n').innerHTML = cfg[b.id].on ? list.length + ' coins' + (gates.some(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) ? ' · gated by ' + gates.filter(g => gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]).map(g => g.label).join('+') : '') + (nfl ? ` <span class="chip fl">${nfl} alert</span>` : '') : 'off';
     el.innerHTML = !cfg[b.id].on ? '<div class="mu pad">Box is off</div>' : list.length ? list.map(c => {
-      const t = c.st[b.iv], v = val(t, ind), key = b.id + '|' + c.s.sym, p = pcOf(t, cfg[b.id].pN); mark(key);
-      return `<div class="row${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="v ${vcls(v, ind)}">${fval(v, ind)}</div><div class="tg"><span class="${t.bull ? 'up' : 'dn'}">M${t.bull ? '▲' : '▼'}${t.streak}</span>${t.contr ? `<span class="mu" title="MACD histogram shrinking for ${t.contr} candles">↘${t.contr}</span>` : ''}${t.expd ? `<span class="mu" title="MACD histogram growing for ${t.expd} candles">↗${t.expd}</span>` : ''}<span class="${t.dir > 0 ? 'up' : 'dn'}">S${t.dir > 0 ? '▲' : '▼'}${t.ago}</span>${cfg[b.id].dh !== null ? `<span class="mu" title="Below the ${cfg[b.id].dhN || 30}-candle high">hi −${(hiDist(t, cfg[b.id].dhN) || 0).toFixed(1)}%</span>` : ''}${cfg[b.id].ema && t.eok ? `<span class="${t.esign > 0 ? 'up' : 'dn'}" title="EMA 7 ${t.esign > 0 ? 'above' : 'below'} EMA 25 for ${t.erun} candles; EMA 99 is ${t.e99 < Math.min(t.e7, t.e25) ? 'below both' : t.e99 > Math.max(t.e7, t.e25) ? 'above both' : 'between them'}">E${t.esign > 0 ? '▲' : '▼'}${t.erun}</span>` : ''}</div><div class="vl">${compact(t.vol)}${t.rv == null ? '' : `<span class="${t.rv >= 3 ? 'up' : 'mu'}" title="Volume vs this coin\'s normal"> ${t.rv.toFixed(1)}×</span>`}</div>${p === null ? '' : `<div class="pcl"><span class="${p >= 0 ? 'up' : 'dn'}">Δ ${sg(p, 1)}</span></div>`}${oiLine(c, cfg[b.id].oiw || b.iv)}</div>`;
+      const t = c.st[b.iv], v = val(t, ind), key = b.id + '|' + c.s.sym, p = pcOf(t, cfg[b.id].pN); mark(key);      return `<div class="row${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="v ${vcls(v, ind)}">${fval(v, ind)}</div><div class="tg"><span class="${t.bull ? 'up' : 'dn'}">M${t.bull ? '▲' : '▼'}${t.streak}</span>${t.contr ? `<span class="mu" title="MACD histogram shrinking for ${t.contr} candles">↘${t.contr}</span>` : ''}${t.expd ? `<span class="mu" title="MACD histogram growing for ${t.expd} candles">↗${t.expd}</span>` : ''}<span class="${t.dir > 0 ? 'up' : 'dn'}">S${t.dir > 0 ? '▲' : '▼'}${t.ago}</span>${cfg[b.id].dh !== null ? `<span class="mu" title="Below the ${cfg[b.id].dhN || 30}-candle high">hi −${(hiDist(t, cfg[b.id].dhN) || 0).toFixed(1)}%</span>` : ''}${cfg[b.id].ema && t.eok ? `<span class="${t.esign > 0 ? 'up' : 'dn'}" title="EMA 7 ${t.esign > 0 ? 'above' : 'below'} EMA 25 for ${t.erun} candles; EMA 99 is ${t.e99 < Math.min(t.e7, t.e25) ? 'below both' : t.e99 > Math.max(t.e7, t.e25) ? 'above both' : 'between them'}">E${t.esign > 0 ? '▲' : '▼'}${t.erun}</span>` : ''}</div><div class="vl">${compact(t.vol)}${t.rv == null ? '' : `<span class="${t.rv >= 3 ? 'up' : 'mu'}" title="Volume vs this coin\'s normal"> ${t.rv.toFixed(1)}×</span>`}</div>${p === null ? '' : `<div class="pcl"><span class="${p >= 0 ? 'up' : 'dn'}">Δ ${sg(p, 1)}</span></div>`}${oiLine(c, cfg[b.id].oiw || b.iv)}</div>`;
     }).join('') : '<div class="mu pad">No coins match these filters</div>';
   });
   const onb = BOXES.filter(b => cfg[b.id].on), on = onb.filter(b => cfg[b.id].inall), all = on.length ? coins.filter(c => on.every(b => c.ok[b.id])).sort((x, y) => srt === 'oi' ? oiv(y) - oiv(x) : srt === 'rsi' ? y.st[on[0].iv].rsi - x.st[on[0].iv].rsi : srt === 'rsia' ? x.st[on[0].iv].rsi - y.st[on[0].iv].rsi : y.chg - x.chg) : [];
@@ -1139,7 +1139,8 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div class="spc" id="${id}-spc"></div><div id="${id}-res"></div></section>`; }).join('')
   + `<section class="box xp r5" style="order:1"><div class="bh"><label class="ck" title="Very loud alarm when a coin has RSI at or above the level of a ticked timeframe"><input type="checkbox" id="xr-on" data-s checked><b>RSI extreme alert</b></label><span class="mu" id="xp-n"></span></div>
   <div class="cf">${[['1m', 98, 0], ['3m', 97, 0], ['5m', 96, 1], ['15m', 94, 0], ['30m', 92, 0], ['1h', 90, 0]].map(([tf, v, on]) => `<label class="inl" title="Tick to alert on ${tf}. The box is the RSI a coin must reach on ${tf}."><span class="ck"><input type="checkbox" id="xr-t-${tf}" data-s${on ? ' checked' : ''}>${tf} ≥</span><input id="xr-v-${tf}" data-s inputmode="decimal" value="${v}"></label>`).join('')}
-  <label class="w2" title="How many of the latest coins to remember. The list shows 20 and the rest scrolls.">Keep last (coins)<input id="xp-keep" data-s inputmode="numeric" value="50"></label></div>
+  <label title="Each coin stays listed this many minutes after its latest alert">Show alerts for (minutes)<input id="xp-show" data-s inputmode="numeric" value="10"></label>
+  <label title="How many of the latest coins to remember in the background">Remember last (coins)<input id="xp-keep" data-s inputmode="numeric" value="50"></label></div>
   <div class="mu owsum" id="xp-sum"></div>
   <div class="spc" id="xp-spc"></div><div id="xp-res" class="reslist"></div></section>`
   + `<section class="box va r5" style="order:3"><div class="bh"><label class="ck" title="Very loud alarm when a coin trades far more volume than normal in the chosen window"><input type="checkbox" id="va-on" data-s checked><b>Volume spike</b></label><span class="mu" id="va-n"></span></div>
@@ -1150,7 +1151,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="w2" title="Each coin stays listed this many minutes after its alert">Show alerts for (minutes)<input id="va-show" data-s inputmode="numeric" value="10"></label></div>
   <div class="mu owsum" id="va-sum"></div>
   <div class="spc" id="va-spc"></div><div id="va-res" class="reslist"></div></section>`
-  + `<section class="box ow r6" style="order:2"><div class="bh"><label class="ck"><input type="checkbox" id="ow-on" data-s checked><b>RSI 90 watch</b></label><span class="mu" id="ow-n"></span></div>
+  + `<section class="box ow r6" style="order:2"><div class="bh"><label class="ck"><input type="checkbox" id="ow-on" data-s checked><b>RSI 90 watch</b></label><span class="mu" id="ow-n"></span><button type="button" id="ow-reset" class="rbtn" title="Empties the watch list and its timers. Your settings are not touched.">Reset list</button></div>
   <div class="mu owsum" id="ow-sum"></div>
   <div class="cf"><label>RSI at or above<input id="ow-rsi" data-s inputmode="decimal" value="90"></label>
   <label title="Once a coin is on the watch, MACD red alerts pause when its RSI falls below this number and resume when it climbs back to it. After the timer runs out the coin needs the full level again. Empty means no pausing.">Re-arm alerts at RSI<input id="ow-re" data-s inputmode="decimal" value="65"></label>
@@ -1202,6 +1203,13 @@ $('snd').onclick = () => {
   $('snd').className = soundOn ? 'on' : ''; $('snd').textContent = '🔔 Sound: ' + (soundOn ? 'on' : 'off');
   if (soundOn) beep(true);
 };
+let owRstT = 0;
+document.addEventListener('click', e => {
+  if (e.target.id !== 'ow-reset') return; const b = e.target, now = Date.now();
+  if (now - owRstT > 4000) { owRstT = now; b.textContent = 'Tap again to clear'; b.classList.add('arm'); setTimeout(() => { if (owRstT === now) { b.textContent = 'Reset list'; b.classList.remove('arm'); owRstT = 0; } }, 4000); return; }
+  const n = owl.size; owl.clear(); owOpen.clear(); owDirty = true; saveOW(); owRstT = 0; b.textContent = n ? 'Cleared ' + n : 'Reset list'; b.classList.remove('arm'); setTimeout(() => { b.textContent = 'Reset list'; }, 2500);
+  renderOW(owLast, Date.now());
+});
 document.addEventListener('click', e => { const ro = e.target.closest('.owrow[data-ow]'); if (ro) { const y = ro.dataset.ow; owOpen.has(y) ? owOpen.delete(y) : owOpen.add(y); renderOW(owLast, Date.now()); return; } if (e.target.id === 'clr') { log = []; renderAlerts(); } });
 setInterval(() => { if (dirty && store.size) refresh(); }, 1000);
 function applyFl(on) { document.body.classList.toggle('nof', !on); $('fl').textContent = 'Filters: ' + (on ? 'shown' : 'hidden'); try { alignRes(); } catch (e) {} }
