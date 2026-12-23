@@ -997,7 +997,8 @@ function refresh() {
   logFlips(coins, now);
   const nfa = all.filter(c => flashOf('all|' + c.s.sym) !== null).length;
   $('all-n').innerHTML = all.length + ' coins' + (nfa ? ` <span class="chip fl">${nfa} alert</span>` : '');
-  $('all-res').innerHTML = all.length ? all.map(c => {    const key = 'all|' + c.s.sym; mark(key);
+  $('all-res').innerHTML = all.length ? all.map(c => {
+    const key = 'all|' + c.s.sym; mark(key);
     return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${on.map(b => fval(val(c.st[b.iv], ind), ind)).join(' · ')}</div></div>`;
   }).join('') : '<div class="mu pad">No coin passes every enabled box</div>';
   for (const k of [...matchedAt.keys()]) if (!seen.has(k)) matchedAt.delete(k);
