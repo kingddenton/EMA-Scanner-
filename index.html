@@ -154,6 +154,11 @@ body:not(.oi-on) .oic{display:none}
 .hint{color:var(--mute);font-size:13px;margin:2px 0 6px}
 .row.rsihot{background:#7e22ce!important;color:#fff}.row.rsihot *{color:#fff!important}
 .gs{display:flex;gap:6px;margin:8px 0}.gs input{flex:1;min-width:0;padding:10px;font-size:16px}.gsc,.c99{border:2px solid #d4a017;border-radius:10px;padding:10px;margin:8px 0}.gst{overflow-x:auto}.gst td,.gst th{padding:4px 8px;white-space:nowrap;text-align:left}#gs-x{float:right}.c99{background:#f5c518;color:#111}.c99r{border-top:1px solid #0003;padding:6px 0}.c99.pulse{animation:p99 1s infinite alternate}@keyframes p99{to{box-shadow:0 0 18px 6px #f5c518}}
+.boards .trk{display:flex!important;overflow-x:auto;gap:6px;grid-column:1/-1;order:0}
+.boards .trk>.box{flex:1 0 210px;min-width:0;margin:0}
+body.dash .boards{grid-template-rows:minmax(0,28%) repeat(3,minmax(0,1fr))!important}
+body.dash .box.lay5{grid-column:span 24}
+body.dash .box.lay3{grid-column:span 40}
 </style>
 </head>
 <body>
@@ -1383,6 +1388,18 @@ async function search99() {
 document.getElementById('gs-go').onclick = search99;
 document.getElementById('gs-q').addEventListener('keydown', e => { if (e.key === 'Enter') search99(); });
 draw99();
+/* ---- layout: alarm panels in one top row, then green 1m-30m, then red 1m-30m, then the rest ---- */
+(() => {
+  const trk = document.querySelector('.boards .trk'), q = c => document.querySelector('.box.' + c);
+  [q('xp'), q('ow'), q('va'), q('all'), q('al')].forEach(e => { if (e) trk.appendChild(e); });
+  let rest = 30;
+  BOXES.forEach(b => {
+    const c = document.getElementById(b.id + '-on'), box = c && c.closest('.box'); if (!box) return;
+    const i = ['1m', '3m', '5m', '15m', '30m'].indexOf(b.iv);
+    box.style.order = i < 0 ? rest++ : (b.side === 'r' ? 20 : 10) + i;
+    box.classList.add(i < 0 ? 'lay3' : 'lay5');
+  });
+})();
 </script>
 </body>
 </html>
