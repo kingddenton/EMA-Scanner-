@@ -1406,8 +1406,11 @@ const stBox = document.createElement('div'); stBox.id = 'st-res';
 document.getElementById('va-res').before(stBox);
 const stTfs = ['1m', '3m', '5m', '15m', '30m'], stPick = document.createElement('div');
 stPick.className = 'cf';
-stPick.innerHTML = '<span>Supertrend touch on</span>' + stTfs.map(t => `<label class="ck"><input type="checkbox" id="st-${t}" checked>${t}</label>`).join('');
+stPick.innerHTML = '<span>Supertrend touch on</span>' + stTfs.map(t => `<label class="ck"><input type="checkbox" id="st-${t}" checked>${t}</label>`).join('') + '<label class="ck" title="For 3m and higher"><input type="checkbox" id="st-m1">Only if 1m MACD is green</label>';
 stBox.before(stPick);
+const stM1 = document.getElementById('st-m1');
+try { stM1.checked = localStorage.getItem('stM1') === '1'; } catch (e) {}
+stM1.onchange = () => { try { localStorage.setItem('stM1', stM1.checked ? '1' : '0'); } catch (e) {} };
 let stOff = [];
 try { stOff = JSON.parse(localStorage.getItem('stOff') || '[]'); } catch (e) {}
 stTfs.forEach(t => {
@@ -1424,6 +1427,7 @@ function trackST(coins) {
       const dur = parseInt(tf, 10) * 60000, live = b.live && b.live.t > b.lastT ? b.live : null, t = live ? live.t : b.lastT + dur;
       const key = c.s.sym + '|' + tf, first = !stKnown.has(key); stKnown.add(key);
       if (now - t > dur * 2 || Math.min(px, live && live.l ? live.l : px) > st.line) return;
+      if (tf !== '1m' && stM1.checked && !(c.st && c.st['1m'] && c.st['1m'].bull)) return;   // checked before marking the touch, so it can still fire if 1m turns green
       const prev = stSeen.get(key); stSeen.set(key, t);
       if (first || (prev && t - prev <= dur)) return;   // already there on opening, or still the same touch
       stList.unshift({ sym: c.s.sym, tf, px: +st.line.toPrecision(5), t: now }); added = true;
