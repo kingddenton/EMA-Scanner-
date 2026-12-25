@@ -372,12 +372,15 @@ function volSpike(s, N) {
 }
 const vaSet = new Set(); let vaBase = true; const vaL = new Map();
 function trackVA(coins, now, fresh) {
+  const oiW = $('va-oiw').value, oiMin = num($('va-oi').value);
+  $('va-oinote').textContent = oiW && !oiActive() ? '⚠ Open interest is off (or market is spot), so no spikes can pass. Switch OI on, or set this to Off.' : '';
   if (!$('va-on').checked) return;
   const tf = $('va-tf').value, N = parseInt(tf, 10), X = num($('va-x').value), minV = num($('va-min').value) || 0, mode = $('va-d').value; if (!X || X <= 0) return;
   coins.forEach(c => {
     const r = volSpike(c.s, N), cl = c.s.c['1m'] && c.s.c['1m'].cl, px = c.s.price; if (!r || !cl || cl.length <= N || !px) return;
     const ref = cl[cl.length - N], pct = ref ? (px / ref - 1) * 100 : 0, key = c.s.sym + '|' + tf, sym = c.s.sym;
-    const hit = r.mult >= X && r.cur >= minV && (mode === 'x' || (mode === 'u' ? pct > 0 : pct < 0));
+    const oiCh = oiW && oiActive() ? oiStore.get(sym)?.ch?.[oiW] : null;   // change in contracts, so a price move alone doesn't count
+    const hit = (!oiW || (oiCh != null && oiMin !== null && oiCh >= oiMin)) && r.mult >= X && r.cur >= minV && (mode === 'x' || (mode === 'u' ? pct > 0 : pct < 0));
     if (hit) {
       const e = vaL.get(sym);
       if (!vaSet.has(key)) {
@@ -1206,6 +1209,8 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label title="Volume in the window must be at least this many times the normal volume for the same window (average over the previous 2 hours)">Volume at least (×)<input id="va-x" data-s inputmode="decimal" value="10"></label>
   <label title="Ignore coins that traded less than this many USDT in the window, so dead coins with tiny trades do not trigger">Min volume (USDT)<input id="va-min" data-s inputmode="numeric" value="50000"></label>
   <label>Price direction${SELECT('va-d', [['u', 'Up'], ['d', 'Down'], ['x', 'Either']], 'u')}</label>
+  <label title="Needs open interest switched on">OI change over${SELECT('va-oiw', [['', 'Off'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h']], '')}</label>
+  <label title="Open interest must have risen at least this much over that window">OI up at least %<input id="va-oi" data-s inputmode="decimal" value="2"></label><span id="va-oinote"></span>
   <label class="w2" title="Each coin stays listed this many minutes after its alert">Show alerts for (minutes)<input id="va-show" data-s inputmode="numeric" value="10"></label></div>
   <div class="mu owsum" id="va-sum"></div>
   <div class="spc" id="va-spc"></div><div id="va-res" class="reslist"></div></section>`
@@ -1406,11 +1411,11 @@ const stBox = document.createElement('div'); stBox.id = 'st-res';
 document.getElementById('va-res').before(stBox);
 const stTfs = ['1m', '3m', '5m', '15m', '30m'], stPick = document.createElement('div');
 stPick.className = 'cf';
-stPick.innerHTML = '<span>Supertrend touch on</span>' + stTfs.map(t => `<label class="ck"><input type="checkbox" id="st-${t}" checked>${t}</label>`).join('') + '<label class="ck" title="For 3m and higher"><input type="checkbox" id="st-m1">Only if 1m MACD is green</label>';
+stPick.innerHTML = '<span>Supertrend touch on</span>' + stTfs.map(t => `<label class="ck"><input type="checkbox" id="st-${t}" checked>${t}</label>`).join('') + '<label>Alert<select id="st-mode"><option value="turn">when 1m MACD is green (at the touch, or once it turns)</option><option value="touch">on any touch</option></select></label>';
 stBox.before(stPick);
-const stM1 = document.getElementById('st-m1');
-try { stM1.checked = localStorage.getItem('stM1') === '1'; } catch (e) {}
-stM1.onchange = () => { try { localStorage.setItem('stM1', stM1.checked ? '1' : '0'); } catch (e) {} };
+const stMode = document.getElementById('st-mode'), stWait = new Map();   // touches waiting for 1m to turn green
+try { stMode.value = localStorage.getItem('stMode') === 'touch' ? 'touch' : 'turn'; } catch (e) {}
+stMode.onchange = () => { stWait.clear(); try { localStorage.setItem('stMode', stMode.value); } catch (e) {} };
 let stOff = [];
 try { stOff = JSON.parse(localStorage.getItem('stOff') || '[]'); } catch (e) {}
 stTfs.forEach(t => {
@@ -1419,18 +1424,25 @@ stTfs.forEach(t => {
 });
 function trackST(coins) {
   const now = Date.now(); let added = false;
+  const add = (sym, tf, line) => { stList.unshift({ sym, tf, px: +line.toPrecision(5), t: now }); added = true; };
   coins.forEach(c => {
     const px = c.s.price; if (!px) return;
+    const m1 = c.st && c.st['1m'], mode = stMode.value;
     stTfs.forEach(tf => {
-      const b = c.s.c[tf]; if (!b || !document.getElementById('st-' + tf).checked) return;
+      const key = c.s.sym + '|' + tf, b = c.s.c[tf];
+      if (!b || !document.getElementById('st-' + tf).checked) { stWait.delete(key); return; }
+      const w = stWait.get(key);   // a waiting touch is kept until 1m turns green
+      if (w && m1 && m1.bull) { add(c.s.sym, tf, w.line); stWait.delete(key); }
       const st = supertrend(b.h, b.l, b.cl); if (!st || st.dir !== 1) return;
       const dur = parseInt(tf, 10) * 60000, live = b.live && b.live.t > b.lastT ? b.live : null, t = live ? live.t : b.lastT + dur;
-      const key = c.s.sym + '|' + tf, first = !stKnown.has(key); stKnown.add(key);
-      if (now - t > dur * 2 || Math.min(px, live && live.l ? live.l : px) > st.line) return;
-      if (tf !== '1m' && stM1.checked && !(c.st && c.st['1m'] && c.st['1m'].bull)) return;   // checked before marking the touch, so it can still fire if 1m turns green
-      const prev = stSeen.get(key); stSeen.set(key, t);
-      if (first || (prev && t - prev <= dur)) return;   // already there on opening, or still the same touch
-      stList.unshift({ sym: c.s.sym, tf, px: +st.line.toPrecision(5), t: now }); added = true;
+      const first = !stKnown.has(key); stKnown.add(key);
+      if (now - t <= dur * 2 && Math.min(px, live && live.l ? live.l : px) <= st.line) {
+        const prev = stSeen.get(key); stSeen.set(key, t);
+        if (!first && !(prev && t - prev <= dur)) {   // a new touch
+          if (mode === 'touch' || (m1 && m1.bull)) { add(c.s.sym, tf, st.line); stWait.delete(key); }
+          else stWait.set(key, { at: now, line: st.line });
+        }
+      }
     });
   });
   stList.length = Math.min(stList.length, 10);
