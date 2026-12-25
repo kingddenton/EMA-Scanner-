@@ -454,11 +454,13 @@ function trackXR(coins, now, fresh) {
   const rules = ['1m', '3m', '5m', '15m', '30m', '1h'].filter(tf => $('xr-t-' + tf).checked).map(tf => [tf, num($('xr-v-' + tf).value)]).filter(x => x[1] !== null), live = $('cmode').value === 'live', fl = $('xf-on').checked && num($('xf-v').value) !== null ? [$('xf-tf').value, num($('xf-v').value)] : null;
   coins.forEach(c => rules.forEach(([tf, thr]) => {
     const st = c.st[tf]; if (!st || !c.s.price) return;
+    const minP = num($('xr-p-' + tf).value), b0 = c.s.c[tf], ref = b0 && b0.cl[b0.cl.length - 1];   // open of the current candle = last close
+    const okP = minP === null || (ref && (c.s.price / ref - 1) * 100 >= minP);
     const r = live ? rsi(st.cl) : rsi(st.cl.concat(c.s.price)), sym = c.s.sym, key = sym + '|' + tf;
     // floor: a higher timeframe must also be at or above its RSI minimum, otherwise the coin does not qualify
     const fs0 = fl && c.st[fl[0]], okF = !fl || (fs0 && (live ? rsi(fs0.cl) : rsi(fs0.cl.concat(c.s.price))) >= fl[1]);
     if (r >= thr) {
-      if (!xrSet.has(key) && okF) {
+      if (!xrSet.has(key) && okF && okP) {
         xrSet.add(key);
         let e = xrl.get(sym); if (!e) { e = { sym, last: now, tfs: {}, now: {}, thr: {} }; xrl.set(sym, e); }
         e.tfs[tf] = Math.max(e.tfs[tf] || 0, r); e.last = now;
@@ -1198,7 +1200,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="oic">OI min %<input id="${id}-oimin" data-s inputmode="decimal" placeholder="Any"></label><label class="oic">OI max %<input id="${id}-oimax" data-s inputmode="decimal" placeholder="Any"></label>
   <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div class="spc" id="${id}-spc"></div><div id="${id}-res"></div></section>`; }).join('')
   + `<section class="box xp r5" style="order:1"><div class="bh"><label class="ck" title="Very loud alarm when a coin has RSI at or above the level of a ticked timeframe"><input type="checkbox" id="xr-on" data-s checked><b>RSI extreme alert</b></label><span class="mu" id="xp-n"></span></div>
-  <div class="cf">${[['1m', 98, 0], ['3m', 97, 0], ['5m', 96, 1], ['15m', 94, 0], ['30m', 92, 0], ['1h', 90, 0]].map(([tf, v, on]) => `<label class="inl" title="Tick to alert on ${tf}. The box is the RSI a coin must reach on ${tf}."><span class="ck"><input type="checkbox" id="xr-t-${tf}" data-s${on ? ' checked' : ''}>${tf}</span><input id="xr-v-${tf}" data-s inputmode="decimal" value="${v}"></label>`).join('')}
+  <div class="cf">${[['1m', 98, 0], ['3m', 97, 0], ['5m', 96, 1], ['15m', 94, 0], ['30m', 92, 0], ['1h', 90, 0]].map(([tf, v, on]) => `<label class="inl" title="Tick to alert on ${tf}. The box is the RSI a coin must reach on ${tf}."><span class="ck"><input type="checkbox" id="xr-t-${tf}" data-s${on ? ' checked' : ''}>${tf}</span><input id="xr-v-${tf}" data-s inputmode="decimal" value="${v}"><input id="xr-p-${tf}" data-s inputmode="decimal" placeholder="price +%" title="Minimum price rise in the current ${tf} candle. Blank means no price condition." style="width:70px"></label>`).join('')}
   <div class="w2 xfl" title="A coin only qualifies when this higher timeframe is also at or above this RSI. For example 30m at 80 stops a 1m spike on a coin that is not strong on 30m."><label class="ck"><input type="checkbox" id="xf-on" data-s checked>Floor: RSI on</label>${SELECT('xf-tf', [['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h']], '30m')}<span>at or above</span><input id="xf-v" data-s inputmode="decimal" value="80"></div>
   <label title="Each coin stays listed this many minutes after its latest alert">Show alerts for (minutes)<input id="xp-show" data-s inputmode="numeric" value="10"></label>
   <label title="How many of the latest coins to remember in the background">Remember last (coins)<input id="xp-keep" data-s inputmode="numeric" value="50"></label></div>
