@@ -164,8 +164,12 @@ body.dash .box.lay6{grid-column:span 20}
 #ow-res>*{border-left:6px solid #dc2626;background-color:rgba(220,38,38,.12)}
 .box.ow>.bh:first-child b{color:#dc2626}
 #low-res{margin-top:4px}
-.box.ow div:has(>#low-res){border-top:3px solid #15803d;margin-top:8px;padding-top:4px}
-.box.ow div:has(>#low-res)>.bh b{color:#16a34a}
+.box.ow div:has(>.bh>label>#low-on){border-top:3px solid #15803d;margin-top:8px;padding-top:4px}
+.box.ow div:has(>.bh>label>#low-on)>.bh b{color:#16a34a}
+body.dash .boards{grid-template-rows:minmax(0,40%) repeat(3,minmax(0,1fr))!important}
+/* blank filter boxes and blank empty panels: no grey hints */
+.boards input::placeholder{color:transparent}
+.boards .mu.pad{display:none}
 </style>
 </head>
 <body>
@@ -993,11 +997,11 @@ function renderOW(coins, now) {
 function redAlarm() {
   if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 500, 150, 900]);
   if (!soundOn || !actx) return;
-  const t = actx.currentTime, comp = actx.createDynamicsCompressor(), master = actx.createGain();
-  comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.05;
+  const t = actx.currentTime, comp = actx.createDynamicsCompressor(), master = actx.createGain();  comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.05;
   master.gain.value = 4; master.connect(comp); comp.connect(actx.destination);
   ['sawtooth', 'square'].forEach((type, j) => {
-    const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.connect(g); g.connect(master); g.gain.value = j ? 0.5 : 0.8;    for (let i = 0; i < 6; i++) { const a = t + i * 0.55; o.frequency.setValueAtTime(1300 + j * 3, a); o.frequency.exponentialRampToValueAtTime(330 + j * 3, a + 0.5); }   // falling wail: the opposite of the RSI siren
+    const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.connect(g); g.connect(master); g.gain.value = j ? 0.5 : 0.8;
+    for (let i = 0; i < 6; i++) { const a = t + i * 0.55; o.frequency.setValueAtTime(1300 + j * 3, a); o.frequency.exponentialRampToValueAtTime(330 + j * 3, a + 0.5); }   // falling wail: the opposite of the RSI siren
     o.start(t); o.stop(t + 6 * 0.55 + 0.05);
   });
 }
@@ -1509,6 +1513,23 @@ function trackLow(coins) {
     o.frequency.value = hz; g.gain.setValueAtTime(0.4, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.25); o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.25);
   });
 }
+/* ---- low RSI settings sit under the RSI 90 settings, and all five top panels start their results level ---- */
+(() => {
+  const ow = document.querySelector('.box.ow'), spc = $('ow-spc');
+  ow.insertBefore(lowBox, spc);                      // settings, directly under the RSI 90 settings
+  ow.insertBefore($('low-res'), $('ow-res'));        // alerts, together with the RSI 90 alerts
+  $('st-res').before($('va-spc'));                   // Supertrend ticks count as settings
+  ['all', 'al'].forEach(k => { const d = document.createElement('div'); d.id = k + '-spc'; $(k + '-res').before(d); });
+  alignRes = () => {
+    const ids = ['xp', 'ow', 'va', 'all', 'al'].map(k => $(k + '-spc'));
+    ids.forEach(e => { e.style.height = '0px'; });
+    const top = e => { const b = e.closest('.box'); return e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop; };
+    const tops = ids.map(top), mx = Math.max(...tops);
+    ids.forEach((e, i) => { e.style.height = (mx - tops[i]) + 'px'; });
+  };
+  const level = () => { const boxes = [...document.querySelectorAll('.trk .box')], y = boxes.map(b => b.scrollTop); alignRes(); boxes.forEach((b, i) => { b.scrollTop = y[i]; }); };
+  level(); setInterval(level, 1000);
+})();
 </script>
 </body>
 </html>
