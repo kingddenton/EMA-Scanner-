@@ -159,6 +159,13 @@ body:not(.oi-on) .oic{display:none}
 body.dash .boards{grid-template-rows:minmax(0,28%) repeat(3,minmax(0,1fr))!important}
 body.dash .box.lay6{grid-column:span 20}
 .str{background:#1d4ed8;color:#fff;border-radius:6px;padding:4px 8px;margin:3px 0}
+.lowr{background:#15803d;color:#fff;border-radius:6px;padding:4px 8px;margin:3px 0}
+/* RSI 90 watch in red, low RSI watch in green */
+#ow-res>*{border-left:6px solid #dc2626;background-color:rgba(220,38,38,.12)}
+.box.ow>.bh:first-child b{color:#dc2626}
+#low-res{margin-top:4px}
+.box.ow div:has(>#low-res){border-top:3px solid #15803d;margin-top:8px;padding-top:4px}
+.box.ow div:has(>#low-res)>.bh b{color:#16a34a}
 </style>
 </head>
 <body>
@@ -990,8 +997,7 @@ function redAlarm() {
   comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.05;
   master.gain.value = 4; master.connect(comp); comp.connect(actx.destination);
   ['sawtooth', 'square'].forEach((type, j) => {
-    const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.connect(g); g.connect(master); g.gain.value = j ? 0.5 : 0.8;
-    for (let i = 0; i < 6; i++) { const a = t + i * 0.55; o.frequency.setValueAtTime(1300 + j * 3, a); o.frequency.exponentialRampToValueAtTime(330 + j * 3, a + 0.5); }   // falling wail: the opposite of the RSI siren
+    const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.connect(g); g.connect(master); g.gain.value = j ? 0.5 : 0.8;    for (let i = 0; i < 6; i++) { const a = t + i * 0.55; o.frequency.setValueAtTime(1300 + j * 3, a); o.frequency.exponentialRampToValueAtTime(330 + j * 3, a + 0.5); }   // falling wail: the opposite of the RSI siren
     o.start(t); o.stop(t + 6 * 0.55 + 0.05);
   });
 }
@@ -1032,6 +1038,7 @@ function refresh() {
   paintHot();
   if (typeof check99 === 'function') check99(coins);
   if (typeof trackST === 'function') trackST(coins);
+  if (typeof trackLow === 'function') trackLow(coins);
   trackPA(coins, now, fresh);
   trackVA(coins, now, fresh);
   BOXES.forEach(b => {
@@ -1185,7 +1192,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <div class="cf"><label>Price chg min %<input id="${id}-pmin" data-s inputmode="decimal"></label><label>Price chg max %<input id="${id}-pmax" data-s inputmode="decimal"></label>
   <label class="w2">Price change over last N candles<input id="${id}-pN" data-s inputmode="numeric" placeholder="1"></label>
   <label title="Only coins whose price is within this many percent of their recent high. Use it to find coins sitting at or near a top.">Max % below high<input id="${id}-dh" data-s inputmode="decimal" placeholder="Any"></label><label title="How many candles back the high is measured over. Blank means 30.">High over N candles<input id="${id}-dhN" data-s inputmode="numeric" placeholder="30"></label>
-  <label>Min<input id="${id}-min" data-s inputmode="decimal"></label><label>Max<input id="${id}-max" data-s inputmode="decimal"></label>
+  <label>RSI min<input id="${id}-min" data-s inputmode="decimal"></label><label>RSI max<input id="${id}-max" data-s inputmode="decimal"></label>
   <label class="w2">MACD${SELECT(id + '-macd', [['', 'Any'], ['b', 'Bullish'], ['s', 'Bearish']], b.macd)}</label>
   <label>MACD min candles<input id="${id}-macdM" data-s inputmode="numeric" placeholder="Any"></label><label>MACD max candles<input id="${id}-macdN" data-s inputmode="numeric" placeholder="Any"></label>
   <label class="w2">MACD histogram${SELECT(id + '-hist', [['', 'Any'], ['c', 'Contracting (either side)'], ['cg', 'Contracting, green bars (rally fading)'], ['cr', 'Contracting, red bars (selling fading)'], ['e', 'Expanding (either side)'], ['eg', 'Expanding, green bars (rally speeding up)'], ['er', 'Expanding, red bars (selling speeding up)']])}</label>
@@ -1426,7 +1433,7 @@ stTfs.forEach(t => {
 });
 function trackST(coins) {
   const now = Date.now(); let added = false;
-  const add = (sym, tf, line) => { stList.unshift({ sym, tf, px: +line.toPrecision(5), t: now }); added = true; };
+  const add = (sym, tf, line) => { const old = stList.findIndex(r => r.sym === sym); if (old >= 0) stList.splice(old, 1); stList.unshift({ sym, tf, px: +line.toPrecision(5), t: now }); added = true; };
   coins.forEach(c => {
     const px = c.s.price; if (!px) return;
     const m1 = c.st && c.st['1m'], mode = stMode.value;
@@ -1454,6 +1461,53 @@ function trackST(coins) {
     o.frequency.setValueAtTime(600, a); o.frequency.setValueAtTime(900, a + 0.15); g.gain.setValueAtTime(0.4, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.4);
     o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.4);
   }
+}
+/* ---- name the Min and Max boxes after whatever they filter ---- */
+function labelMinMax() {
+  const ind = $('ind').value, name = ind === 'rsi' ? 'RSI ' + $('rsip').value : ind === 'macd' ? 'MACD %' : ind === 'st' ? 'ST gap %' : 'Volume';
+  BOXES.forEach(b => ['min', 'max'].forEach(k => { const e = document.getElementById(b.id + '-' + k); if (e) e.parentNode.firstChild.textContent = name + ' ' + k; }));
+}
+['ind', 'rsip'].forEach(id => $(id).addEventListener('change', labelMinMax));
+labelMinMax();
+/* ---- low RSI watch, inside the RSI 90 watch panel: RSI falls to the level, then alert when MACD flips green ---- */
+const LOW_TF = ['1m', '3m', '5m', '15m', '30m', '1h'];
+const lowBox = document.createElement('div');
+const lowTicks = (p, on) => LOW_TF.map(t => `<label class="ck"><input type="checkbox" id="${p}-${t}"${on.includes(t) ? ' checked' : ''}>${t}</label>`).join('');
+lowBox.innerHTML = `<div class="bh"><label class="ck"><input type="checkbox" id="low-on" checked><b>Low RSI watch</b></label><span class="mu" id="low-n"></span></div>
+<div class="cf"><label>RSI at or below<input id="low-rsi" inputmode="decimal" value="20"></label><label>24h change at least %<input id="low-chg" inputmode="decimal" value="10"></label>
+<div class="w2 owmx"><b class="mu">RSI on</b>${lowTicks('low-r', ['5m', '15m'])}</div><div class="w2 owmx"><b class="mu">Alert on MACD green</b>${lowTicks('low-m', ['1m', '5m'])}</div>
+<label class="ck"><input type="checkbox" id="low-h1m">1h MACD must be green</label><label class="ck"><input type="checkbox" id="low-h1s">1h Supertrend must be green</label></div><div id="low-res"></div>`;
+document.querySelector('.box.ow').appendChild(lowBox);
+const lowInputs = [...lowBox.querySelectorAll('input')], lowWatch = new Map(), lowUsed = new Set(), lowList = [];
+try { const o = JSON.parse(localStorage.getItem('lowCfg') || '{}'); lowInputs.forEach(e => { if (e.id in o) e[e.type === 'checkbox' ? 'checked' : 'value'] = o[e.id]; }); } catch (e) {}
+lowBox.addEventListener('change', () => { try { localStorage.setItem('lowCfg', JSON.stringify(Object.fromEntries(lowInputs.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])))); } catch (e) {} });
+function trackLow(coins) {
+  const el = id => document.getElementById(id), now = Date.now();
+  if (!el('low-on').checked) { lowWatch.clear(); lowUsed.clear(); el('low-n').textContent = ''; return; }
+  const lv = num(el('low-rsi').value), floor = num(el('low-chg').value); let added = false;
+  const rTfs = LOW_TF.filter(t => el('low-r-' + t).checked), mTfs = LOW_TF.filter(t => el('low-m-' + t).checked);
+  coins.forEach(c => {
+    const sym = c.s.sym, seen = rTfs.filter(t => c.st[t] && c.st[t].rsi !== null);
+    if (lv === null || !seen.length) return;
+    const low = seen.filter(t => c.st[t].rsi <= lv);
+    if (!low.length) { if (seen.every(t => c.st[t].rsi > lv + 1)) lowUsed.delete(sym); }
+    else if (!lowUsed.has(sym)) { lowUsed.add(sym); lowWatch.set(sym, { at: now, tf: low[0], rsi: c.st[low[0]].rsi, bull: {} }); }
+    const w = lowWatch.get(sym); if (!w) return;
+    if (now - w.at > 86400000) { lowWatch.delete(sym); return; }
+    const flip = mTfs.find(t => c.st[t] && w.bull[t] === false && c.st[t].bull);
+    const ok = (floor === null || c.chg >= floor) && (!el('low-h1m').checked || (c.st['1h'] && c.st['1h'].bull)) && (!el('low-h1s').checked || (c.st['1h'] && c.st['1h'].dir === 1));
+    mTfs.forEach(t => { if (c.st[t]) w.bull[t] = c.st[t].bull; });
+    if (!flip || !ok) return;   // not met: keep watching for the next flip
+    const old = lowList.findIndex(r => r.sym === sym); if (old >= 0) lowList.splice(old, 1);
+    lowList.unshift({ sym, rtf: w.tf, rsi: w.rsi, mtf: flip, px: c.s.price, chg: c.chg, t: now }); lowWatch.delete(sym); added = true;
+  });
+  lowList.length = Math.min(lowList.length, 10);
+  el('low-n').textContent = `${lowWatch.size} waiting for green`;
+  el('low-res').innerHTML = lowList.map(r => `<div class="lowr"><b>${r.sym}</b> ${r.rtf} RSI ${r.rsi.toFixed(0)} → ${r.mtf} green at ${+r.px.toPrecision(5)} · 24h ${r.chg >= 0 ? '+' : ''}${r.chg.toFixed(1)}% · ${new Date(r.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>`).join('');
+  if (added && soundOn && actx) [523, 659, 784].forEach((hz, i) => {
+    const o = actx.createOscillator(), g = actx.createGain(), a = actx.currentTime + i * 0.12;
+    o.frequency.value = hz; g.gain.setValueAtTime(0.4, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.25); o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.25);
+  });
 }
 </script>
 </body>
