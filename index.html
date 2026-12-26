@@ -170,6 +170,7 @@ body.dash .boards{grid-template-rows:minmax(0,40%) repeat(3,minmax(0,1fr))!impor
 /* blank filter boxes and blank empty panels: no grey hints */
 .boards input::placeholder{color:transparent}
 .boards .mu.pad{display:none}
+.slot select{min-height:28px;padding:0 4px;margin-right:4px;font-size:12px}
 </style>
 </head>
 <body>
@@ -191,7 +192,7 @@ body.dash .boards{grid-template-rows:minmax(0,40%) repeat(3,minmax(0,1fr))!impor
     <span class="gates oic" title="Global OI filter. Tick every timeframe you want to use and set a min and/or max OI change %. A coin must pass all ticked timeframes. A ticked timeframe with both boxes empty is ignored."><b>OI filter (all ticked must pass)</b><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-1m" data-s>1m</label><input id="oiL-1m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-1m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-3m" data-s>3m</label><input id="oiL-3m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-3m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-5m" data-s>5m</label><input id="oiL-5m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-5m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-15m" data-s>15m</label><input id="oiL-15m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-15m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-30m" data-s>30m</label><input id="oiL-30m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-30m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-1h" data-s>1h</label><input id="oiL-1h" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-1h" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-4h" data-s>4h</label><input id="oiL-4h" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-4h" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-24h" data-s>24h</label><input id="oiL-24h" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-24h" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span></span>
     <span class="gates" title="Global volume filter. Tick a timeframe and set the minimum USDT traded over the last N minutes (N = the timeframe: 5m means the last 5 minutes). It applies to every box on that timeframe, both the green and the red ones. Empty or unticked means no volume filter."><b>Volume min (USDT, last N min)</b><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-1m" data-s>1m</label><input id="gv-1m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-3m" data-s>3m</label><input id="gv-3m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-5m" data-s checked>5m</label><input id="gv-5m" data-s inputmode="numeric" placeholder="min USDT" value="100000" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-15m" data-s>15m</label><input id="gv-15m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-30m" data-s>30m</label><input id="gv-30m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-1h" data-s>1h</label><input id="gv-1h" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-4h" data-s>4h</label><input id="gv-4h" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span></span>
     <span class="gates" title="Relative volume filter. Compares the volume of the last N minutes (N = the timeframe) with this coin's own normal volume for the same length of time, measured over the 2 hours before (3 hours for 1h). 3 means at least 3 times normal. It applies to every box on that timeframe, green and red. Empty or unticked means off. 4h is not offered because there is not enough history."><b>Relative volume min (× normal)</b><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-1m" data-s>1m</label><input id="gr-1m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-3m" data-s>3m</label><input id="gr-3m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-5m" data-s>5m</label><input id="gr-5m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-15m" data-s>15m</label><input id="gr-15m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-30m" data-s>30m</label><input id="gr-30m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-1h" data-s>1h</label><input id="gr-1h" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span></span>
-    <span class="gates" title="Green gates filter the green boxes below them. Red gates filter only the red boxes below them. The 4h gate filters every box below it."><b>HTF gates</b><label class="ck g"><input type="checkbox" id="htf-3m" data-s>3m▲</label><label class="ck g"><input type="checkbox" id="htf-5m" data-s>5m▲</label><label class="ck g"><input type="checkbox" id="htf-15m" data-s>15m▲</label><label class="ck g"><input type="checkbox" id="htf-30m" data-s>30m▲</label><label class="ck g"><input type="checkbox" id="htf-1h" data-s>1h▲</label><label class="ck r"><input type="checkbox" id="htf-3mR" data-s>3m▼</label><label class="ck r"><input type="checkbox" id="htf-5mR" data-s>5m▼</label><label class="ck r"><input type="checkbox" id="htf-15mR" data-s>15m▼</label><label class="ck r"><input type="checkbox" id="htf-30mR" data-s>30m▼</label><label class="ck r"><input type="checkbox" id="htf-1hR" data-s>1h▼</label><label class="ck "><input type="checkbox" id="htf-4h" data-s>4h</label></span>
+    <span class="gates" title="Gates follow box colour. A green gate filters lower green boxes, a red gate lower red boxes, and a white gate every lower box. Only a white gate filters white boxes."><b>HTF gates</b><label class="ck g"><input type="checkbox" id="htf-3m" data-s>3m▲</label><label class="ck g"><input type="checkbox" id="htf-5m" data-s>5m▲</label><label class="ck g"><input type="checkbox" id="htf-15m" data-s>15m▲</label><label class="ck g"><input type="checkbox" id="htf-30m" data-s>30m▲</label><label class="ck g"><input type="checkbox" id="htf-1h" data-s>1h▲</label><label class="ck r"><input type="checkbox" id="htf-3mR" data-s>3m▼</label><label class="ck r"><input type="checkbox" id="htf-5mR" data-s>5m▼</label><label class="ck r"><input type="checkbox" id="htf-15mR" data-s>15m▼</label><label class="ck r"><input type="checkbox" id="htf-30mR" data-s>30m▼</label><label class="ck r"><input type="checkbox" id="htf-1hR" data-s>1h▼</label><label class="ck "><input type="checkbox" id="htf-4h" data-s>4h</label></span>
     <label>Re-scan every<select id="auto" data-s><option value="30">30 s</option><option value="60" selected>60 s</option><option value="180">3 min</option><option value="0">Manual</option></select></label>
     <button id="go">Scan now</button>
     <span class="gates" title="Closed: finished candles only. Live: also the candle still forming"><b>Candles</b><select id="cmode" data-s><option value="closed" selected>Closed</option><option value="live">Live</option></select></span>
@@ -733,7 +734,7 @@ function evHtml() {
     + sect('stf', 'Supertrend flip to green log (long ideas)', 'No flips logged yet. A coin is logged when its Supertrend turns from red to green on a ticked timeframe, for coins in your current universe, then followed for a long trade.')
     + (esigs.length ? `<b style="display:block;margin-top:16px">Per day</b><div class="scr"><table><thead><tr><th>Day</th><th>RSI crosses</th><th>Flips to green</th><th>Different coins</th></tr></thead><tbody>${drows}</tbody></table></div><b style="display:block;margin-top:14px">Latest event signals</b><div class="scr"><table><thead><tr><th>Time</th><th>Type</th><th>Coin</th><th>Timeframe</th><th>Entry</th><th>Result</th></tr></thead><tbody>${recent}</tbody></table></div><p class="mu" style="margin-top:10px">Target, stop and window are the ones set when each signal was logged. Win rate is targets hit out of targets plus stops hit. Best move and worst against are measured from the entry over the window. The "after" columns are the move in the trade direction at that time. The MACD-red entry is a second, later entry for each RSI cross, taken when that timeframe's MACD turns red after having been bullish. Fees, funding and gaps are not included, and the page must be open to measure.</p>` : '');
 }
-const gateApplies = (g, b) => g.side === 'g' ? b.side !== 'r' : g.side === 'r' ? b.side === 'r' : true;
+const gateApplies = (g, b) => g.side === 'g' || g.side === 'r' ? b.side === g.side : true;   // green gates green, red gates red; a white gate applies to every box
 // ===== Open interest, ported from the verified OI scanner (USDT-M + USDC-M + COIN-M, 5m history, interpolation) =====
 const OI_WINDOWS = [['1m', 60], ['3m', 180], ['5m', 300], ['15m', 900], ['30m', 1800], ['1h', 3600], ['4h', 14400], ['24h', 86400]], OI_SHOW = ['1m', '3m', '5m', '1h', '4h', '24h'];
 const OI_FAPI = 'https://fapi.binance.com', OI_DAPI = 'https://dapi.binance.com', OI_KEEP = 26 * 3600, OI_CAP = 80;
@@ -997,7 +998,8 @@ function renderOW(coins, now) {
 function redAlarm() {
   if (navigator.vibrate) navigator.vibrate([500, 150, 500, 150, 500, 150, 900]);
   if (!soundOn || !actx) return;
-  const t = actx.currentTime, comp = actx.createDynamicsCompressor(), master = actx.createGain();  comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.05;
+  const t = actx.currentTime, comp = actx.createDynamicsCompressor(), master = actx.createGain();
+  comp.threshold.value = -2; comp.knee.value = 0; comp.ratio.value = 20; comp.attack.value = 0.001; comp.release.value = 0.05;
   master.gain.value = 4; master.connect(comp); comp.connect(actx.destination);
   ['sawtooth', 'square'].forEach((type, j) => {
     const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.connect(g); g.connect(master); g.gain.value = j ? 0.5 : 0.8;
@@ -1190,6 +1192,24 @@ function connect(src) {
   attempt();
 }
 
+/* ---- every box can be any timeframe and colour; choices are saved and applied before the boxes are drawn ---- */
+let slotCfg = {};
+try { slotCfg = JSON.parse(localStorage.getItem('boxSlots') || '{}'); } catch (e) {}
+const slotLabel = b => b.iv + (b.side === 'g' ? ' ▲' : b.side === 'r' ? ' ▼' : '');
+function gateLabel(b) {
+  const g = document.getElementById('htf-' + b.id); if (!g) return;
+  g.parentNode.className = 'ck ' + (b.side === 'w' ? '' : b.side); g.parentNode.lastChild.textContent = b.label;
+}
+BOXES.forEach(b => {
+  b.side = b.side || 'w'; b.slot = { iv: b.iv, side: b.side };   // the slot keeps its place on screen
+  const c = slotCfg[b.id];
+  if (c && IVS.includes(c.iv)) { b.iv = c.iv; b.side = c.side; b.label = slotLabel(b); b.cls = b.cls.replace(/ (bull|bear)/, '') + (b.side === 'g' ? ' bull' : b.side === 'r' ? ' bear' : ''); }
+  if (!document.getElementById('htf-' + b.id)) {   // any slot can now be a higher timeframe, so each needs a gate tick
+    const any = document.querySelector('[id^="htf-"]').parentNode.parentNode;
+    any.insertAdjacentHTML('beforeend', `<label class="ck"><input type="checkbox" id="htf-${b.id}" data-s>${b.label}</label>`);
+  }
+  gateLabel(b);
+});
 const BORD = { '15m': 4, '30m': 5, '1h': 6, '1m': 7, '3m': 8, '5m': 9 };
 const SELECT = (id, opts, d = '') => `<select id="${id}" data-s>${opts.map(o => `<option value="${o[0]}"${o[0] === d ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
 $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class="box ${b.cls || ''}" style="order:${BORD[b.id] || 10 + BOXES.indexOf(b)}"><div class="bh"><label class="ck"><input type="checkbox" id="${id}-on" data-s checked><b>${b.label}</b></label><span class="mu" id="${id}-n"></span></div>
@@ -1413,8 +1433,8 @@ draw99();
   [q('xp'), q('ow'), q('va'), q('all'), q('al')].forEach(e => { if (e) trk.appendChild(e); });
   BOXES.forEach(b => {
     const c = document.getElementById(b.id + '-on'), box = c && c.closest('.box'); if (!box) return;
-    const i = ['1m', '3m', '5m', '15m', '30m', '1h'].indexOf(b.iv);   // rows of six: three green, then three red
-    box.style.order = i < 0 ? 40 : (i < 3 ? 10 : 20) + (b.side === 'r' ? 3 : 0) + i % 3;
+    const i = ['1m', '3m', '5m', '15m', '30m', '1h'].indexOf(b.slot.iv);   // rows of six: three green, then three red
+    box.style.order = i < 0 ? 40 : (i < 3 ? 10 : 20) + (b.slot.side === 'r' ? 3 : 0) + i % 3;
     box.classList.add('lay6');
   });
 })();
@@ -1530,6 +1550,22 @@ function trackLow(coins) {
   const level = () => { const boxes = [...document.querySelectorAll('.trk .box')], y = boxes.map(b => b.scrollTop); alignRes(); boxes.forEach((b, i) => { b.scrollTop = y[i]; }); };
   level(); setInterval(level, 1000);
 })();
+/* ---- the two pickers in each box heading ---- */
+BOXES.forEach(b => {
+  const on = $(b.id + '-on'), box = on.closest('.box'), pick = document.createElement('span');
+  pick.className = 'slot';
+  pick.innerHTML = `<select aria-label="Timeframe">${IVS.map(t => `<option${t === b.iv ? ' selected' : ''}>${t}</option>`).join('')}</select><select aria-label="Colour">${[['g', 'Green'], ['r', 'Red'], ['w', 'White']].map(c => `<option value="${c[0]}"${c[0] === b.side ? ' selected' : ''}>${c[1]}</option>`).join('')}</select>`;
+  on.closest('label').after(pick);
+  pick.onchange = () => {
+    const [tf, col] = pick.querySelectorAll('select');
+    b.iv = tf.value; b.side = col.value; b.label = slotLabel(b);
+    box.classList.toggle('bull', b.side === 'g'); box.classList.toggle('bear', b.side === 'r');
+    on.closest('label').querySelector('b').textContent = b.label; gateLabel(b);
+    slotCfg[b.id] = { iv: b.iv, side: b.side };
+    try { localStorage.setItem('boxSlots', JSON.stringify(slotCfg)); } catch (e) {}
+    refresh();   // redraws from candles already in memory
+  };
+});
 </script>
 </body>
 </html>
