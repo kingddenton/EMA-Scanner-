@@ -171,6 +171,8 @@ body.dash .boards{grid-template-rows:minmax(0,40%) repeat(3,minmax(0,1fr))!impor
 .boards input::placeholder{color:transparent}
 .boards .mu.pad{display:none}
 .slot select{min-height:28px;padding:0 4px;margin-right:4px;font-size:12px}
+.snds{display:inline-block;vertical-align:top;font-size:13px}.snds summary{cursor:pointer;padding:6px}.snds div{display:flex;justify-content:space-between;gap:12px;margin:3px 0}
+.alt{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0;border-bottom:1px solid #8884}.alt input[inputmode]{width:52px}.alt select{font-size:12px}
 </style>
 </head>
 <body>
@@ -1480,7 +1482,7 @@ function trackST(coins) {
   });
   stList.length = Math.min(stList.length, 10);
   stBox.innerHTML = stList.map(r => `<div class="str"><b>${r.sym}</b> ${r.tf} ST touch at ${r.px} · ${new Date(r.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>`).join('');
-  if (added && soundOn && actx) {
+  if (added && soundOn && actx && sndOK('st')) {
     const o = actx.createOscillator(), g = actx.createGain(), a = actx.currentTime;
     o.frequency.setValueAtTime(600, a); o.frequency.setValueAtTime(900, a + 0.15); g.gain.setValueAtTime(0.4, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.4);
     o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.4);
@@ -1528,7 +1530,7 @@ function trackLow(coins) {
   lowList.length = Math.min(lowList.length, 10);
   el('low-n').textContent = `${lowWatch.size} waiting for green`;
   el('low-res').innerHTML = lowList.map(r => `<div class="lowr"><b>${r.sym}</b> ${r.rtf} RSI ${r.rsi.toFixed(0)} → ${r.mtf} green at ${+r.px.toPrecision(5)} · 24h ${r.chg >= 0 ? '+' : ''}${r.chg.toFixed(1)}% · ${new Date(r.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>`).join('');
-  if (added && soundOn && actx) [523, 659, 784].forEach((hz, i) => {
+  if (added && soundOn && actx && sndOK('low')) [523, 659, 784].forEach((hz, i) => {
     const o = actx.createOscillator(), g = actx.createGain(), a = actx.currentTime + i * 0.12;
     o.frequency.value = hz; g.gain.setValueAtTime(0.4, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.25); o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.25);
   });
@@ -1566,6 +1568,54 @@ BOXES.forEach(b => {
     refresh();   // redraws from candles already in memory
   };
 });
+/* ---- which sound is which: every alert says its name, and each can be switched off ---- */
+var SNDS = [['ow', 'RSI 90 watch', () => redAlarm()], ['xr', 'RSI extreme', () => siren()], ['pc', 'Big candle', () => moverChime()], ['pa', 'Price move', () => priceAlarm(true)],
+  ['va', 'Volume spike', () => volAlarm()], ['box', 'Box signal', () => beep(true)], ['gold', 'Golden alert', () => tone99([880, 1175, 1568, 880, 1175, 1568, 2093], 'square', 0.18)],
+  ['turn', 'Golden turning', () => tone99([700, 500, 350, 250], 'sawtooth', 0.35)], ['st', 'Supertrend touch', null], ['low', 'Low RSI', null]];
+var sndCfg = {}, sndTest = false;
+try { sndCfg = JSON.parse(localStorage.getItem('sndCfg') || '{}'); } catch (e) {}
+function say(text) { if (window.speechSynthesis && window.SpeechSynthesisUtterance) speechSynthesis.speak(new SpeechSynthesisUtterance(text)); }
+function sndOK(key) {   // false if switched off; otherwise announces the name
+  if (sndTest) return true;
+  if (sndCfg[key] === false) return false;
+  if (soundOn && sndCfg.voice !== false) say(SNDS.find(x => x[0] === key)[1]);
+  return true;
+}
+(() => {
+  const wrap = (fn, key) => function (...a) { if (window.event && window.event.type === 'click') return fn.apply(this, a); if (sndOK(typeof key === 'function' ? key(a) : key)) return fn.apply(this, a); };
+  redAlarm = wrap(redAlarm, 'ow'); siren = wrap(siren, 'xr'); moverChime = wrap(moverChime, 'pc'); priceAlarm = wrap(priceAlarm, 'pa'); volAlarm = wrap(volAlarm, 'va'); beep = wrap(beep, 'box');
+  tone99 = wrap(tone99, a => a[1] === 'square' ? 'gold' : 'turn');
+  const d = document.createElement('details'); d.className = 'snds';
+  d.innerHTML = '<summary>🔊 Which sound is which</summary><label class="ck"><input type="checkbox" data-k="voice">Say the alert name</label>' + SNDS.map(x => `<div><label class="ck"><input type="checkbox" data-k="${x[0]}">${x[1]}</label><button type="button" data-t="${x[0]}">▶ Test</button></div>`).join('');
+  $('snd').after(d);
+  d.querySelectorAll('input').forEach(c => { c.checked = sndCfg[c.dataset.k] !== false; c.onchange = () => { sndCfg[c.dataset.k] = c.checked; try { localStorage.setItem('sndCfg', JSON.stringify(sndCfg)); } catch (e) {} }; });
+  d.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const x = SNDS.find(y => y[0] === b.dataset.t);
+    say(x[1]);
+    if (x[2]) { x[2](); return; }
+    if (!actx) return;   // the two short tones live inside their alerts, so they are repeated here
+    (x[0] === 'st' ? [600, 900] : [523, 659, 784]).forEach((hz, i) => { const o = actx.createOscillator(), g = actx.createGain(), a = actx.currentTime + i * 0.13; o.frequency.value = hz; g.gain.setValueAtTime(0.4, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.25); o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.25); });
+  });
+})();
+/* ---- Bearish alignment: one independent rule per timeframe; a coin shows if ANY ticked row matches ---- */
+(() => {
+  const box = document.querySelector('.box.al .alg'), pick = (id, label, opts) => `<select id="${id}" aria-label="${label}">${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;
+  box.innerHTML = ALLTF.map(tf => `<div class="alt"><label class="ck"><input type="checkbox" id="al2-on-${tf}">${tf}</label>`
+    + pick('al2-m-' + tf, tf + ' MACD', [['', 'MACD any'], ['r', 'MACD red'], ['g', 'MACD green'], ['rs', 'Red shrinking'], ['rg', 'Red growing'], ['gf', 'Green fading']])
+    + pick('al2-s-' + tf, tf + ' Supertrend', [['', 'ST any'], ['r', 'ST red'], ['g', 'ST green']])
+    + `<label>RSI min<input id="al2-lo-${tf}" inputmode="decimal"></label><label>RSI max<input id="al2-hi-${tf}" inputmode="decimal"></label></div>`).join('');
+  const fields = [...box.querySelectorAll('input, select')];
+  try { const o = JSON.parse(localStorage.getItem('alRows') || '{}'); fields.forEach(e => { if (e.id in o) e[e.type === 'checkbox' ? 'checked' : 'value'] = o[e.id]; }); } catch (e) {}
+  box.addEventListener('change', () => { try { localStorage.setItem('alRows', JSON.stringify(Object.fromEntries(fields.map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value])))); } catch (e) {} refresh(); });
+  renderAL = coins => {
+    const rules = ALLTF.filter(tf => $('al2-on-' + tf).checked).map(tf => ({ tf, m: $('al2-m-' + tf).value, s: $('al2-s-' + tf).value, lo: num($('al2-lo-' + tf).value), hi: num($('al2-hi-' + tf).value) }));
+    const fits = (t, r) => !!t && (r.lo === null || t.rsi >= r.lo) && (r.hi === null || t.rsi <= r.hi) && (!r.s || (r.s === 'r' ? t.dir < 0 : t.dir > 0))
+      && (!r.m || (r.m === 'r' ? !t.bull : r.m === 'g' ? t.bull : r.m === 'rs' ? !t.bull && t.contr >= 1 : r.m === 'rg' ? !t.bull && t.expd >= 1 : t.bull && t.contr >= 1));
+    const list = coins.map(c => ({ c, hit: rules.filter(r => fits(c.st[r.tf], r)).map(r => r.tf) })).filter(x => x.hit.length).sort((a, b) => a.c.chg - b.c.chg);
+    $('al-n').textContent = rules.length ? list.length + ' coins' : '';
+    $('al-res').innerHTML = list.map(({ c, hit }) => `<div class="row a"><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span></div><div class="mu" style="text-align:right">${hit.map(tf => tf + ' · RSI ' + c.st[tf].rsi.toFixed(1)).join('<br>')}</div></div>`).join('');
+  };
+})();
 </script>
 </body>
 </html>
