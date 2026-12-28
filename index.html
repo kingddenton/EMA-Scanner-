@@ -322,7 +322,7 @@ function pass(st, f, ind) {
 const ALERT_COLS = [['pc', 'Candle movers'], ['xr', 'RSI alarm'], ['pa', 'Price alarm'], ['va', 'Volume spike'], ['ow', 'RSI 90 watch'], ['macd', 'MACD flips'], ['st', 'Supertrend flips']], ALERT_KEEP = 8;
 function alertText(a) {
   const when = new Date(a.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }), head = `<span class="mu">${when}</span> <b>${a.sym}</b> `;
-  if (a.kind === 'pc') return `<span style="display:block;background:#c026d3;color:#fff;border-radius:6px;padding:4px 8px">${when} <b>${a.sym}</b> ${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in one ${a.iv} candle</span>`;
+  if (a.kind === 'pc') return `<span style="display:block;background:#c026d3;color:#fff;border-radius:6px;padding:4px 8px">${when} <b>${a.sym}</b> ${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in ${a.used === 2 ? 'two' : 'one'} ${a.iv} candle${a.used === 2 ? 's' : ''}</span>`;
   if (a.kind === 'xr') return head + `RSI ${a.rsi.toFixed(1)} on ${a.iv} <span class="mu">(alarm ${a.thr})</span>`;
   if (a.kind === 'pa') return head + `${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in ${a.iv} <span class="mu">(alarm ${a.thr}%)</span>`;
   if (a.kind === 'va') return head + `vol ${fmtX(a.mult)} in ${a.iv} <span class="mu">· ${fmtUsd(a.vol)} · ${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}%</span>`;
@@ -425,24 +425,31 @@ function trackPA(coins, now, fresh) {
   if (coins.length) paBase = false;
 }
 const pcSet = new Map();
-function trackPC(coins, now, fresh) {   // hard coded: any candle, any timeframe, that rises 20% above its open
+function trackPC(coins, now, fresh) {   // hard coded: a 20% move up or down within 1 candle, or 2 in a row, on any timeframe
   coins.forEach(c => {
     let best = null;
     IVS.forEach(tf => {
-      const b = c.s.c[tf]; if (!b || b.cl.length < 2) return;
-      const dur = parseInt(tf, 10) * (tf.endsWith('h') ? 3600000 : 60000), n = b.cl.length - 1;
-      const live = b.live && b.live.t > b.lastT ? b.live : null;
-      // [candle time, open (the previous close), high] for the last closed and the forming candle
-      [[b.lastT, b.cl[n - 1], b.h[b.h.length - 1]], [live ? live.t : b.lastT + dur, b.cl[n], Math.max(live ? live.h : 0, c.s.price || 0)]].forEach(([t, open, high]) => {
-        if (!open || !high || now - t > dur * 2) return;
-        const pct = (high / open - 1) * 100, key = c.s.sym + '|' + tf;
-        if (pct < 20 || t <= (pcSet.get(key) || 0)) return;
-        pcSet.set(key, t);
-        if (!best || pct > best.pct) best = { pct, tf };
+      const b = c.s.c[tf]; if (!b || b.cl.length < 3) return;
+      const dur = parseInt(tf, 10) * (tf.endsWith('h') ? 3600000 : 60000), n = b.cl.length - 1, m = b.h.length - 1;
+      const live = b.live && b.live.t > b.lastT ? b.live : null, px = c.s.price || b.cl[n];
+      const now1 = { t: live ? live.t : b.lastT + dur, open: b.cl[n], hi: Math.max(live ? live.h : 0, px), lo: Math.min(live && live.l ? live.l : px, px) };
+      const last = { t: b.lastT, open: b.cl[n - 1], hi: b.h[m], lo: b.l[m] };
+      const prior = { open: b.cl[n - 2], hi: b.h[m - 1], lo: b.l[m - 1] };
+      // [end candle time, open of the first candle, highest, lowest, candles used]
+      [[now1.t, now1.open, now1.hi, now1.lo, 1], [now1.t, last.open, Math.max(last.hi, now1.hi), Math.min(last.lo, now1.lo), 2],
+       [last.t, last.open, last.hi, last.lo, 1], [last.t, prior.open, Math.max(prior.hi, last.hi), Math.min(prior.lo, last.lo), 2]].forEach(([t, open, hi, lo, used]) => {
+        if (!open || !hi || !lo || now - t > dur * 2) return;
+        [(hi / open - 1) * 100, (lo / open - 1) * 100].forEach(pct => {
+          if (Math.abs(pct) < 20) return;
+          const key = c.s.sym + '|' + tf + '|' + (pct > 0 ? 'u' : 'd'), prev = pcSet.get(key);
+          if (prev !== undefined && t - prev <= dur) { pcSet.set(key, Math.max(prev, t)); return; }   // same move, already announced
+          pcSet.set(key, t);
+          if (!best || Math.abs(pct) > Math.abs(best.pct)) best = { pct, tf, used };
+        });
       });
     });
     if (best) {
-      fresh.push({ kind: 'pc', sym: c.s.sym, iv: best.tf, dir: 1, time: now, pct: best.pct });
+      fresh.push({ kind: 'pc', sym: c.s.sym, iv: best.tf, used: best.used, dir: best.pct > 0 ? 1 : -1, time: now, pct: best.pct });
       BOXES.forEach(x => flashAt.set(x.id + '|' + c.s.sym, now)); flashAt.set('all|' + c.s.sym, now);
     }
   });
@@ -452,15 +459,20 @@ function paintHot() {
   document.querySelectorAll('.row').forEach(r => { const n = r.querySelector('b'); r.classList.toggle('rsihot', !!n && rsiHot.has(n.textContent)); });
 }
 new MutationObserver(paintHot).observe(document.body, { childList: true, subtree: true });
-function moverChime() {
-  if (navigator.vibrate) navigator.vibrate([150, 80, 150, 80, 400]);
+function moverChime() {   // deliberately the loudest alert: full volume square wave, three rising bursts
+  if (navigator.vibrate) navigator.vibrate([500, 100, 500, 100, 900]);
   if (!soundOn || !actx) return;
-  const t = actx.currentTime;
-  [523, 659, 784, 1047, 784, 1047].forEach((hz, i) => {
-    const o = actx.createOscillator(), g = actx.createGain(), a = t + i * 0.16;
-    o.type = 'triangle'; o.frequency.value = hz;
-    g.gain.setValueAtTime(0.6, a); g.gain.exponentialRampToValueAtTime(0.001, a + 0.3);
-    o.connect(g); g.connect(actx.destination); o.start(a); o.stop(a + 0.32);
+  actx.resume();
+  const t = actx.currentTime, comp = actx.createDynamicsCompressor(), master = actx.createGain();
+  comp.threshold.value = -12; comp.ratio.value = 12; master.gain.value = 2.5; master.connect(comp); comp.connect(actx.destination);
+  for (let burst = 0; burst < 3; burst++) [1047, 1568, 2093, 2637].forEach((hz, n) => {
+    const a = t + burst * 0.85 + n * 0.16;
+    [hz, hz * 1.005].forEach(v => {   // two slightly detuned voices sound harsher and carry further
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'square'; o.frequency.value = v;
+      g.gain.setValueAtTime(1, a); g.gain.setValueAtTime(1, a + 0.13); g.gain.exponentialRampToValueAtTime(0.001, a + 0.16);
+      o.connect(g); g.connect(master); o.start(a); o.stop(a + 0.17);
+    });
   });
 }
 function trackXR(coins, now, fresh) {
@@ -1064,7 +1076,7 @@ function refresh() {
   });
   if (coins.length) alertBase = false;
   if (alerted.size > 3000) for (const [k, t] of alerted) if (now - t > 3600000) alerted.delete(k);
-  if (fresh.length) { const kept = {}; log = fresh.concat(log).filter(a => (kept[a.kind] = (kept[a.kind] || 0) + 1) <= ALERT_KEEP); renderAlerts(); const hasW = fresh.some(a => a.kind === 'ow'), hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'), va = fresh.filter(a => a.kind === 'va'); let wait = 0; const play = (fn, ms) => { if (wait) setTimeout(fn, wait); else fn(); wait += ms; }; if (hasW) play(redAlarm, 3600); if (hasX) play(siren, 3600); const hasPC = fresh.some(a => a.kind === 'pc'); if (hasPC) play(moverChime, 1400); if (pa.length) play(() => priceAlarm(pa[0].dir > 0), 2000); if (va.length) play(volAlarm, 2200); if (!hasW && !hasX && !hasPC && !pa.length && !va.length) beep(fresh.some(a => a.dir > 0)); }
+  if (fresh.length) { const kept = {}; log = fresh.concat(log).filter(a => (kept[a.kind] = (kept[a.kind] || 0) + 1) <= ALERT_KEEP); renderAlerts(); const hasW = fresh.some(a => a.kind === 'ow'), hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'), va = fresh.filter(a => a.kind === 'va'); let wait = 0; const play = (fn, ms) => { if (wait) setTimeout(fn, wait); else fn(); wait += ms; }; if (hasW) play(redAlarm, 3600); if (hasX) play(siren, 3600); const hasPC = fresh.some(a => a.kind === 'pc'); if (hasPC) play(moverChime, 2800); if (pa.length) play(() => priceAlarm(pa[0].dir > 0), 2000); if (va.length) play(volAlarm, 2200); if (!hasW && !hasX && !hasPC && !pa.length && !va.length) beep(fresh.some(a => a.dir > 0)); }
   const mark = key => { seen.add(key); if (!matchedAt.has(key)) matchedAt.set(key, first ? 0 : now); };
   BOXES.forEach(b => {
     const el = $(b.id + '-res'), list = coins.filter(c => cfg[b.id].on && c.ok[b.id]);
@@ -1615,6 +1627,64 @@ function sndOK(key) {   // false if switched off; otherwise announces the name
     $('al-n').textContent = rules.length ? list.length + ' coins' : '';
     $('al-res').innerHTML = list.map(({ c, hit }) => `<div class="row a"><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span></div><div class="mu" style="text-align:right">${hit.map(tf => tf + ' · RSI ' + c.st[tf].rsi.toFixed(1)).join('<br>')}</div></div>`).join('');
   };
+})();
+/* ---- 1s view: one coin, one history request, then a live WebSocket ---- */
+(() => {
+  const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = '1s view'; document.getElementById('gs-go').after(btn);
+  const box = document.createElement('div'); box.hidden = true; box.className = 'gsc';
+  box.innerHTML = '<button type="button" id="os-x" style="float:right">Close</button><div id="os-info"></div><canvas id="os-cv" style="width:100%;height:360px"></canvas>';
+  document.getElementById('gs-out').before(box);
+  let ws = null, k = [], timer = null, run = 0, lastMsg = 0;
+  const stop = () => { run++; if (ws) { ws.onmessage = ws.onclose = null; ws.close(); ws = null; } clearInterval(timer); timer = null; };
+  const info = t => { $('os-info').textContent = t; };
+  function draw() {
+    const cv = $('os-cv'), W = cv.clientWidth || 360, Ht = 360, r = window.devicePixelRatio || 1, g = cv.getContext && cv.getContext('2d');
+    if (k.length < 110) return;
+    const C = k.map(x => x[4]), n = C.length, e7 = ema(C, 7), e25 = ema(C, 25), e99 = ema(C, 99), a = ema(C, 12), b = ema(C, 26), dif = a.map((v, i) => v - b[i]), dea = ema(dif, 9), h = dif.map((v, i) => v - dea[i]);
+    const st = supertrend(k.map(x => x[2]), k.map(x => x[3]), C), age = Math.round((Date.now() - lastMsg) / 1000);
+    info(`${box.dataset.sym} ${C[n - 1]} · RSI6 ${rsi(C, 6).toFixed(1)} · RSI14 ${rsi(C, 14).toFixed(1)} · MACD ${h[n - 1] > 0 ? 'green' : 'red'} · ST ${st && st.dir > 0 ? 'green' : 'red'} ${st ? +st.line.toPrecision(5) : ''}${age > 10 ? ` · ⚠ no update for ${age}s` : ''}`);
+    if (!g) return;
+    cv.width = W * r; cv.height = Ht * r; g.scale(r, r);
+    const N = Math.min(90, n), from = n - N, step = W / N, top = 250;
+    const hi = Math.max(...k.slice(from).map(x => x[2])), lo = Math.min(...k.slice(from).map(x => x[3])), y = v => 5 + (hi - v) / (hi - lo || 1) * (top - 10);
+    for (let i = from; i < n; i++) {
+      const [, o, H, L, c] = k[i], x = (i - from) * step + step / 2;
+      g.fillStyle = g.strokeStyle = c >= o ? '#16a34a' : '#dc2626';
+      g.beginPath(); g.moveTo(x, y(H)); g.lineTo(x, y(L)); g.stroke();
+      g.fillRect(x - step * 0.35, y(Math.max(o, c)), step * 0.7, Math.max(1, Math.abs(y(o) - y(c))));
+      const m = Math.max(...h.slice(from).map(Math.abs)) || 1;
+      g.fillStyle = h[i] > 0 ? '#16a34a' : '#dc2626'; g.fillRect(x - step * 0.35, h[i] > 0 ? 310 - h[i] / m * 45 : 310, step * 0.7, Math.abs(h[i]) / m * 45);
+    }
+    [[e7, '#eab308'], [e25, '#db2777'], [e99, '#7c3aed']].forEach(([s, col]) => { g.strokeStyle = col; g.lineWidth = 1.5; g.beginPath(); for (let i = from; i < n; i++) g[i === from ? 'moveTo' : 'lineTo']((i - from) * step + step / 2, y(s[i])); g.stroke(); });
+  }
+  function push(c) {   // [open time, open, high, low, close]
+    const last = k[k.length - 1];
+    if (last && last[0] === c[0]) k[k.length - 1] = c; else if (!last || c[0] > last[0]) { k.push(c); if (k.length > 600) k.shift(); }
+  }
+  async function open() {
+    stop(); const my = run;
+    let q = document.getElementById('gs-q').value.trim().toUpperCase().replace(/[^\p{L}\p{N}]/gu, ''); if (!q) { box.hidden = false; info('Type a coin in the search box first.'); return; }
+    if (!/(USDT|USDC)$/.test(q)) q += 'USDT';
+    const fut = $('mkt').value === 'fut', src = SRC[$('mkt').value].find(x => lastSrc && x.rest === lastSrc.rest) || SRC[$('mkt').value][0];
+    box.hidden = false; box.dataset.sym = q; k = []; info('Loading 1s candles for ' + q + '…');
+    try {
+      const path = fut ? `continuousKlines?pair=${q}&contractType=PERPETUAL&interval=1s&limit=499` : `klines?symbol=${q}&interval=1s&limit=499`;
+      const d = await getJSON(src.rest + src.p + path); if (my !== run) return;
+      d.forEach(x => push([x[0], +x[1], +x[2], +x[3], +x[4]]));
+    } catch (e) { info(`Couldn't load 1s candles for ${q} (${e.message}). Waiting for live data…`); }
+    if (my !== run) return;
+    const url = fut ? `wss://fstream.binance.com/market/ws/${q.toLowerCase()}_perpetual@continuousKline_1s` : `${src.ws[0]}/${q.toLowerCase()}@kline_1s`;
+    const connect = () => {
+      ws = new WebSocket(url);
+      ws.onmessage = ev => { const x = JSON.parse(ev.data).k; if (!x) return; lastMsg = Date.now(); push([x.t, +x.o, +x.h, +x.l, +x.c]); };
+      ws.onclose = () => { if (my === run) setTimeout(() => { if (my === run) connect(); }, 3000); };
+    };
+    lastMsg = Date.now(); connect();
+    timer = setInterval(() => { if (k.length < 110) info(`${q}: collecting 1s candles, ${k.length} of 110…`); else draw(); }, 1000);   // redraws once a second however fast data arrives
+    draw();
+  }
+  btn.onclick = open;
+  $('os-x').onclick = () => { stop(); box.hidden = true; };
 })();
 </script>
 </body>
