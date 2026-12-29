@@ -78,6 +78,15 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 .row.ob{grid-template-columns:1.2fr .9fr .9fr 2.2fr .5fr}
 .owsum{font-size:12px;margin:-2px 0 6px}
 .box.ow .cf label,.box.xp .cf label{display:flex;flex-direction:column;gap:2px}.box.ow .cf label.inl,.box.xp .cf label.inl{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}.cf label.inl input:not([type=checkbox]){width:72px}.box.ow .cf label>.ck{display:inline-flex;gap:4px;align-items:center}.owl1.five,.owh.five{grid-template-columns:minmax(0,1.2fr) repeat(4,minmax(0,1fr))}
+/* settings of the four alert panels: one line per setting, name on the left and the field on the right */
+.box.xp .cf,.box.ow .cf,.box.va .cf,.box.pb .cf{display:flex;flex-direction:column;gap:3px}
+:is(.box.xp,.box.ow,.box.va,.box.pb) .cf>label:not(.inl):not(.ck){flex-direction:row;align-items:center;justify-content:space-between;gap:8px;line-height:1.2}
+:is(.box.xp,.box.ow,.box.va,.box.pb) .cf>label:not(.inl):not(.ck)>:is(input,select){width:52%;flex:0 0 52%;max-width:200px;padding:2px 6px;min-height:30px;font-size:13.5px}
+.box.pb .cf>label:not(.inl):not(.ck)>select{width:62%;flex-basis:62%;max-width:250px}
+:is(.box.xp,.box.ow,.box.va,.box.pb) .cf label.inl input:not([type=checkbox]){min-height:30px;padding:2px 6px;font-size:13.5px}
+:is(.box.xp,.box.ow,.box.va,.box.pb) .cf select{min-height:30px}
+:is(.box.xp,.box.ow,.box.va,.box.pb) .cf>label.inl{justify-content:space-between}
+:is(.box.xp,.box.ow,.box.va,.box.pb) .cf>.pbt{margin:2px 0}
 .owl1.six,.owh.six{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) repeat(4,minmax(0,.85fr))}.owh.six{font-size:10px;letter-spacing:0;white-space:nowrap}.owl1.six .tfc{padding:2px 3px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .rbtn{margin-left:auto;font-size:12px;padding:3px 9px;border-radius:6px}.rbtn.arm{background:#b42318;color:#fff;border-color:#b42318}
 .xfl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.xfl input[type=text],.xfl input:not([type=checkbox]){width:64px}.xfl select{width:auto}
@@ -506,10 +515,10 @@ function trackPA(coins, now, fresh) {
   if (coins.length) paBase = false;
 }
 const pcSet = new Map();
-function trackPC(coins, now, fresh) {   // hard coded: a 20% move up or down within 1 candle, or 2 in a row, on any timeframe
+function trackPC(coins, now, fresh) {   // hard coded: a 20% move up or down within 1 candle, or 2 in a row, on 1m to 1h (4h is left out)
   coins.forEach(c => {
     let best = null;
-    IVS.forEach(tf => {
+    IVS.filter(tf => tf !== '4h').forEach(tf => {
       const b = c.s.c[tf]; if (!b || b.cl.length < 3) return;
       const dur = parseInt(tf, 10) * (tf.endsWith('h') ? 3600000 : 60000), n = b.cl.length - 1, m = b.h.length - 1;
       const live = b.live && b.live.t > b.lastT ? b.live : null, px = c.s.price || b.cl[n];
@@ -517,8 +526,8 @@ function trackPC(coins, now, fresh) {   // hard coded: a 20% move up or down wit
       const last = { t: b.lastT, open: b.cl[n - 1], hi: b.h[m], lo: b.l[m] };
       const prior = { open: b.cl[n - 2], hi: b.h[m - 1], lo: b.l[m - 1] };
       // [end candle time, open of the first candle, highest, lowest, candles used]
-      [[now1.t, now1.open, now1.hi, now1.lo, 1], [now1.t, last.open, Math.max(last.hi, now1.hi), Math.min(last.lo, now1.lo), 2],
-       [last.t, last.open, last.hi, last.lo, 1], [last.t, prior.open, Math.max(prior.hi, last.hi), Math.min(prior.lo, last.lo), 2]].forEach(([t, open, hi, lo, used]) => {
+      [[now1.t, now1.open, now1.hi, now1.lo, 1], [last.t, last.open, last.hi, last.lo, 1],   // single candles first, so a one-candle move is not reported as "two candles"
+       [now1.t, last.open, Math.max(last.hi, now1.hi), Math.min(last.lo, now1.lo), 2], [last.t, prior.open, Math.max(prior.hi, last.hi), Math.min(prior.lo, last.lo), 2]].forEach(([t, open, hi, lo, used]) => {
         if (!open || !hi || !lo || now - t > dur * 2) return;
         [(hi / open - 1) * 100, (lo / open - 1) * 100].forEach(pct => {
           if (Math.abs(pct) < 20) return;
@@ -988,8 +997,7 @@ function owInfo(e, c, tf) {   // the extra context shown with every red-flip ala
 function trackOW(coins, now, fresh) {
   const gthr = num($('ow-rsi').value); if (!$('ow-on').checked) return;
   const reLv = num($('ow-re').value);
-  const thrOf = tf => { const v = num($('ow-rv-' + tf).value); return v !== null ? v : gthr; };
-  const rsiTfs = OWTF_R.filter(tf => $('ow-r-' + tf).checked), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
+  const thrOf = tf => { const v = num($('ow-rv-' + tf).value); return v !== null ? v : gthr; };  const rsiTfs = OWTF_R.filter(tf => $('ow-r-' + tf).checked), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
   const armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000, byS = new Map(coins.map(c => [c.s.sym, c]));
   if (owl.size) refreshFunding();
   coins.forEach(c => rsiTfs.forEach(tf => {
@@ -997,7 +1005,8 @@ function trackOW(coins, now, fresh) {
     const sym = c.s.sym, k = tf + '|' + sym, thr = thr0;
     if (st.rsi >= thr) {
       let e = owl.get(sym);
-      if (e && st.rsi >= thr0) { e.renewAt = now; if (e.armed === false) e.armed = true; owDirty = true; }      if (!owHot.has(k)) {
+      if (e && st.rsi >= thr0) { e.renewAt = now; if (e.armed === false) e.armed = true; owDirty = true; }
+      if (!owHot.has(k)) {
         owHot.add(k);
         if (!e) { e = { sym, armed: true, since: now, hits: {}, firstRed: 0, reds: 0, lastRed: 0, lastRedTf: '', lastBull: {}, lastAlarm: {}, p0: c.s.price, hi: c.s.price, rvPeak: 0, hp: {}, lastPeak: null }; owl.set(sym, e); }
         e.hits[tf] = Math.max(e.hits[tf] || 0, st.rsi); owDirty = true;
