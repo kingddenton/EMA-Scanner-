@@ -511,8 +511,10 @@ function trackT3(coins, now, fresh) {
   }).join('');
   el.innerHTML = `<div class="mu" style="font-size:12px">Top 3 by 24h change · ${name}</div>${rows}`;
 }
+const pbWait = new Map();
+const pb1 = (c, sd) => { const q = pbNow(c.s.c['1m']); return !!q && q.hist * sd > 0; };   // 1m MACD with the trade on the last closed candle
 function trackPB(coins, now, fresh) {
-  if (!$('pb-on').checked) return;
+  if (!$('pb-on').checked) { pbWait.clear(); return; }
   const trig = $('pb-trig').value, sd0 = $('pb-side').value, tfs = PBTF.filter(tf => $('pb-t-' + tf).checked), maxRed = Math.max(1, Math.round(num($('pb-max').value) || 2)), rsiCap = num($('pb-rsi').value), gapMax = num($('pb-gap').value), rvMin = num($('pb-rv').value), hold = $('pb-hold').checked, keepM = $('pb-mk').checked, mMin = num($('pb-mmin').value), mMax = num($('pb-mmax').value), sides = sd0 === 'b' ? [1, -1] : [sd0 === 'l' ? 1 : -1], mSel = $('pb-msel').value, sSel = $('pb-ssel').value, eTf = $('pb-etf').value, eCnd = $('pb-ecnd').value;
   // which coins are watched: every loaded coin (complete scan), only coins listed in a TF box, or only coins in the "Match in all enabled boxes" list
   const scope = $('pb-scope').value, onB = scope === 'all' ? [] : BOXES.filter(b => readCfg(b.id).on), allB = scope === 'match' ? onB.filter(b => readCfg(b.id).inall) : [],
@@ -530,12 +532,26 @@ function trackPB(coins, now, fresh) {
     if (rvMin !== null) { const st = c.st[tf]; if (!(st && st.rv != null && st.rv >= rvMin)) return; }
     pbSeen.set(key, now);
     if (pbBase) return;
+    const fire = (r, px) => {
     pbl.set(`${sym}|${tf}|${sd}`, { sym, tf, dir: sd, reds: r.reds, gap: r.gap, rsi: r.rsi, mc: r.mc, mtf: mSel === 'same' ? tf : mSel, px, trig, etf: eTf, last: now });
     fresh.push({ iv: tf, sym, kind: 'pb', dir: sd, time: now, reds: r.reds, gap: r.gap, rsi: r.rsi, mc: r.mc, mtf: mSel === 'same' ? tf : mSel, trig, etf: eTf });
     BOXES.forEach(x => flashAt.set(x.id + '|' + sym, now)); flashAt.set('all|' + sym, now); flashAt.set('pb|' + sym, now);
     sigAdd(sd > 0 ? 'pl' : 'ps', tf, sym, px, now);
+    };
+    if ($('pb-w1').checked && !pb1(c, sd)) pbWait.set(`${sym}|${tf}|${sd}`, { sym, tf, sd, r, start: now, fire });
+    else { pbWait.delete(`${sym}|${tf}|${sd}`); fire(r, px); }
   })));
   if (scope === 'own') pbPool = ownSeen.size;
+  // setups waiting for the 1m MACD: dropped after 3 setup candles or if the setup timeframe turns against the trade
+  for (const [k, w] of pbWait) {
+    if (!$('pb-w1').checked || !tfs.includes(w.tf) || now - w.start > 3 * MIN[w.tf] * 60000) { pbWait.delete(k); continue; }
+    const c = coins.find(x => x.s.sym === w.sym), z = c && pbNow(c.s.c[w.tf]), px = c && c.s.price; if (!z || !px) continue;
+    if ((sSel === 'same' && z.dir !== w.sd) || (mSel === 'same' && keepM && z.hist * w.sd <= 0)) { pbWait.delete(k); continue; }
+    if (!pb1(c, w.sd)) continue;
+    const r = { ...w.r, rsi: rsi(c.s.c[w.tf].cl), gap: Math.abs(px / z.line - 1) * 100 };
+    if ((rsiCap !== null && (w.sd > 0 ? r.rsi > rsiCap : r.rsi < 100 - rsiCap)) || (gapMax !== null && r.gap > gapMax)) continue;
+    pbWait.delete(k); w.fire(r, px);
+  }
   if (coins.length) pbBase = false;
   if (pbSeen.size > 4000) for (const [k, t] of pbSeen) if (now - t > 3600000) pbSeen.delete(k);
   for (const [k, e] of pbl) if (now - e.last > 6 * 3600000) pbl.delete(k);
@@ -981,8 +997,7 @@ async function oiLoadCoin(coin) {
   oiStore.set(coin, { spec, hist, usdHist, ch, chUsd, total: live.total, usd, ts: now });
 }
 async function oiPollOne(coin) {
-  const o = oiStore.get(coin), price = (store.get(coin) || {}).price, r = await oiPoll(o.spec, price), now = Date.now() / 1000;
-  o.ch = oiChanges(o.hist, now, r.total); o.hist.push([now, r.total]); oiTrim(o.hist);
+  const o = oiStore.get(coin), price = (store.get(coin) || {}).price, r = await oiPoll(o.spec, price), now = Date.now() / 1000;  o.ch = oiChanges(o.hist, now, r.total); o.hist.push([now, r.total]); oiTrim(o.hist);
   if (price) { const usd = r.total * price; o.chUsd = oiChanges(o.usdHist, now, usd); o.usdHist.push([now, usd]); oiTrim(o.usdHist); o.usd = usd; }
   o.total = r.total; o.ts = now;
 }
@@ -997,7 +1012,8 @@ async function oiCycle() {
         const c = todo[i++]; if (oiBlocked || Date.now() < oiPauseUntil || !oiBudgetOk() || !oiActive()) return;
         try { if (oiStore.has(c)) await oiPollOne(c); else await oiLoadCoin(c); }
         catch (e) { if (e.fatal || e.paused) return; oiFailed.set(c, Date.now() + 300000); }
-      }    };
+      }
+    };
     await Promise.all(Array.from({ length: 4 }, worker));
     if (oiStore.size > 200) for (const k of [...oiStore.keys()]) if (!store.has(k)) oiStore.delete(k);
   } finally { oiBusy = false; dirty = true; }
@@ -1102,6 +1118,7 @@ function renderPB(coins, now) {
   const on = $('pb-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), showMs = (+$('pb-show').value || 10) * 60000, all = [...pbl.values()], rows = all.filter(r => now - r.last <= showMs).sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('pb|' + r.sym) !== null).length;
   $('pb-n').innerHTML = on ? rows.length + ' active' + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
   $('pb-sum').textContent = on ? `${$('pb-ssel').value === 'off' ? '' : 'Supertrend' + ($('pb-ssel').value === 'same' ? '' : ' ' + $('pb-ssel').value)}${$('pb-ssel').value === 'off' || $('pb-msel').value === 'off' ? '' : ' + '}${$('pb-msel').value === 'off' ? '' : 'MACD' + ($('pb-msel').value === 'same' ? '' : ' ' + $('pb-msel').value)} ${$('pb-ssel').value === 'off' && $('pb-msel').value === 'off' ? 'no trend filter' : 'with the trend'}, up to ${$('pb-max').value || 2} pullback candles, trigger: ${PBTRIG[$('pb-trig').value]} · newest on top · watching ${pbPool} coin${pbPool === 1 ? '' : 's'}${$('pb-scope').value === 'all' ? '' : $('pb-scope').value === 'box' ? ' in the TF boxes' : $('pb-scope').value === 'own' ? ' in the setup timeframe boxes' : ' in Match in all'}` : '';
+  if (on && pbWait.size) $('pb-sum').textContent += ' · waiting for 1m MACD: ' + [...pbWait.values()].map(w => w.sym + ' ' + w.tf).join(', ');
   $('pb-res').innerHTML = !on ? '<div class="mu pad">Panel is off</div>' : rows.length ? '<div class="owh six"><span>Coin</span><span>Setup</span><span>MACD</span><span>Stop</span><span>RSI</span><span>Since</span></div>' + rows.map(r => {
     const c = byS.get(r.sym), key = 'pb|' + r.sym, now0 = c && c.s.price ? r.dir * (c.s.price / r.px - 1) * 100 : null, long = r.dir > 0, tip = `${r.sym}: ${long ? 'long' : 'short'} setup on ${r.tf}. ${r.mc != null ? `MACD ${r.mtf} had been ${long ? 'green' : 'red'} for ${r.mc} candles. ` : ''}${r.reds} ${long ? 'red' : 'green'} candle${r.reds > 1 ? 's' : ''} pulled back inside the trend. Trigger: ${r.trig === 'e' ? 'early, ' + r.etf + ' already up' : PBTRIG[r.trig]}. Fired ${since(now - r.last)} ago at ${+r.px.toPrecision(5)}.`;
     return `<div class="row os owrow${fc(key)}"${fs(key)}><div class="owl1 six" title="${tip}"><span class="owsym"><span class="nm"><b>${r.sym}</b></span>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="tfc ${long ? 'obarm' : 'obfire'}"><b>${long ? '▲' : '▼'}</b> ${r.tf} ·${r.reds}</span><span class="tfc ${long ? 'obarm' : 'obfire'}" title="How many candles in a row the MACD histogram had been ${long ? 'green' : 'red'}${r.mtf === r.tf ? ' when the pullback began' : ' on ' + r.mtf}">${r.mc != null ? 'M' + r.mc : '-'}</span><span class="tfc" title="Distance from the entry price to the Supertrend line. That is where the setup is wrong, so it is your stop distance.">${r.gap.toFixed(1)}%</span><span class="tfc">${Math.round(r.rsi)}</span>${now0 !== null ? `<span class="tfc ${now0 >= 0 ? 'obarm' : 'obfire'}" title="Price change since the alert, in the direction of the trade">${sg(now0, 1)}</span>` : '<span class="tfc mu">-</span>'}</div></div>`;
@@ -1449,6 +1466,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label title="At most this many candles in a row. Use it to skip trends that are already old. Empty turns it off.">MACD candles at most<input id="pb-mmax" data-s inputmode="numeric" placeholder="Off"></label>
   <label class="ck w2" title="MACD must be green (for a long) at the moment of entry too, not only before the pullback. Untick to also catch pullbacks where MACD dips below zero for a moment."><input type="checkbox" id="pb-mk" data-s checked>MACD must stay green through the pullback</label>
   <label class="ck w2" title="The pullback candles must not reach the Supertrend line"><input type="checkbox" id="pb-hold" data-s checked>Pullback must stay clear of Supertrend</label>
+  <label class="ck w2" title="Hold the alert until the 1m MACD histogram is green (red for a short)"><input type="checkbox" id="pb-w1" data-s>Wait for 1m MACD green</label>
   <label title="Each entry stays listed this many minutes after its alert">Show alerts for (minutes)<input id="pb-show" data-s inputmode="numeric" value="10"></label></div>
   <div class="cf"><label class="ck w2"><input type="checkbox" id="t3-on" data-s checked>Top 3 monitor (1m, 3m, 5m)</label>
   <label>Top 3 red → green on${SELECT('t3-ind', [['macd', 'MACD'], ['st', 'Supertrend']], 'macd')}</label></div>
@@ -1473,7 +1491,7 @@ document.addEventListener('input', e => {
   if (RESCAN.includes(e.target.id)) mReseed = true;
   if (e.target.id.startsWith('xr-') || e.target.id.startsWith('xf-') || e.target.id === 'cmode') { xrSet.clear(); xrBase = true; }
   if (e.target.id.startsWith('va-') || e.target.id === 'cmode') { vaSet.clear(); vaBase = true; }
-  if (e.target.id.startsWith('pb-') || e.target.id === 'cmode') { pbSeen.clear(); pbBase = true; }
+  if (e.target.id.startsWith('pb-') || e.target.id === 'cmode') { pbSeen.clear(); pbWait.clear(); pbBase = true; }
   if (e.target.id === 'cmode') alertBase = true;
   if (!RESCAN.includes(e.target.id) && store.size) { first = true; matchedAt.clear(); refresh(); }
 });
