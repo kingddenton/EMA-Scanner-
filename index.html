@@ -109,14 +109,14 @@ input[type=checkbox]{min-height:0;width:20px;height:20px}
 
 @media (max-width:640px){.row.ob{grid-template-columns:1fr 1fr 1fr}.row.ob>div:nth-child(4){grid-column:1/-1}.row.ob>div:nth-child(5){text-align:right}}
 #all-res .row.a,#al-res .row.a{grid-template-columns:1fr 1.6fr}
-body.nof .cf,body.nof .alg{display:none}
+body.nof .cf,body.nof .alg{display:none!important}
 @keyframes fl{0%,100%{background:transparent}50%{background:rgba(255,170,0,.45)}}
 .row.flash{animation:fl 1s ease-in-out infinite;border-radius:4px}
 @media (prefers-reduced-motion:reduce){.row.flash{animation:none;background:rgba(255,170,0,.35)}}
 #fl{background:var(--panel);color:var(--ink);border-color:var(--line)}
 .bar>label{min-width:0}
-body.nof .obc{display:none}
-body.nof .owsum{display:none}
+body.nof .obc{display:none!important}
+body.nof .owsum{display:none!important}
 .chip.fl{animation:fl 1s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.chip.fl{animation:none;background:rgba(255,170,0,.35)}}
 .al[data-sym]{cursor:pointer}
@@ -477,8 +477,10 @@ function trackPB(coins, now, fresh) {
   const scope = $('pb-scope').value, onB = scope === 'all' ? [] : BOXES.filter(b => readCfg(b.id).on), allB = scope === 'match' ? onB.filter(b => readCfg(b.id).inall) : [],
     pool = scope === 'box' ? coins.filter(c => onB.some(b => c.ok[b.id])) : scope === 'match' ? (allB.length ? coins.filter(c => allB.every(b => c.ok[b.id])) : []) : coins;
   pbPool = pool.length;
+  const ownB = scope === 'own' ? BOXES.filter(b => readCfg(b.id).on) : [], ownSeen = new Set();   // 'own': a long setup on 5m needs the coin in the green 5m box, a short in the red 5m box (white boxes count for both), after the HTF gates
   pool.forEach(c => tfs.forEach(tf => sides.forEach(sd => {
     const b = c.s.c[tf], px = c.s.price; if (!b || !b.cl || !px) return;
+    if (scope === 'own') { const want = sd > 0 ? 'g' : 'r'; if (!ownB.some(bx => bx.iv === tf && (bx.side === want || bx.side === 'w') && c.ok[bx.id])) return; ownSeen.add(c.s.sym); }
     if (trig === 'e' && !(MIN[eTf] < MIN[tf])) return;   // the early confirmation must come from a lower timeframe
     const pick = v => v === 'same' ? 'same' : v === 'off' ? null : (c.s.c[v] || false), r = pbCheck(b, px, sd, trig, maxRed, hold, keepM, mMin, mMax, { m: pick(mSel), s: pick(sSel), e: trig === 'e' ? { bar: c.s.c[eTf], cnd: eCnd } : null }); if (!r || r.rsi === null) return;
     const sym = c.s.sym, key = `${sym}|${tf}|${sd}|${b.lastT}`; if (pbSeen.has(key)) return;
@@ -492,6 +494,7 @@ function trackPB(coins, now, fresh) {
     BOXES.forEach(x => flashAt.set(x.id + '|' + sym, now)); flashAt.set('all|' + sym, now); flashAt.set('pb|' + sym, now);
     sigAdd(sd > 0 ? 'pl' : 'ps', tf, sym, px, now);
   })));
+  if (scope === 'own') pbPool = ownSeen.size;
   if (coins.length) pbBase = false;
   if (pbSeen.size > 4000) for (const [k, t] of pbSeen) if (now - t > 3600000) pbSeen.delete(k);
   for (const [k, e] of pbl) if (now - e.last > 6 * 3600000) pbl.delete(k);
@@ -994,10 +997,10 @@ function owInfo(e, c, tf) {   // the extra context shown with every red-flip ala
   if (r5 != null && e.rvPeak >= 3 && r5 < e.rvPeak * 0.5) bits.push('volume fading');
   return bits.join(' · ');
 }
-function trackOW(coins, now, fresh) {
-  const gthr = num($('ow-rsi').value); if (!$('ow-on').checked) return;
+function trackOW(coins, now, fresh) {  const gthr = num($('ow-rsi').value); if (!$('ow-on').checked) return;
   const reLv = num($('ow-re').value);
-  const thrOf = tf => { const v = num($('ow-rv-' + tf).value); return v !== null ? v : gthr; };  const rsiTfs = OWTF_R.filter(tf => $('ow-r-' + tf).checked), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
+  const thrOf = tf => { const v = num($('ow-rv-' + tf).value); return v !== null ? v : gthr; };
+  const rsiTfs = OWTF_R.filter(tf => $('ow-r-' + tf).checked), macdTfs = OWTF_M.filter(tf => $('ow-m-' + tf).checked);
   const armMs = (+$('ow-arm').value || 24) * 3600000, waitMs = (+$('ow-wait').value || 24) * 3600000, byS = new Map(coins.map(c => [c.s.sym, c]));
   if (owl.size) refreshFunding();
   coins.forEach(c => rsiTfs.forEach(tf => {
@@ -1057,7 +1060,7 @@ document.addEventListener('scroll', e => {
 function renderPB(coins, now) {
   const on = $('pb-on').checked, byS = new Map(coins.map(c => [c.s.sym, c])), showMs = (+$('pb-show').value || 10) * 60000, all = [...pbl.values()], rows = all.filter(r => now - r.last <= showMs).sort((a, b) => b.last - a.last), nfo = rows.filter(r => flashOf('pb|' + r.sym) !== null).length;
   $('pb-n').innerHTML = on ? rows.length + ' active' + (nfo ? ` <span class="chip fl">${nfo} alert</span>` : '') : 'off';
-  $('pb-sum').textContent = on ? `${$('pb-ssel').value === 'off' ? '' : 'Supertrend' + ($('pb-ssel').value === 'same' ? '' : ' ' + $('pb-ssel').value)}${$('pb-ssel').value === 'off' || $('pb-msel').value === 'off' ? '' : ' + '}${$('pb-msel').value === 'off' ? '' : 'MACD' + ($('pb-msel').value === 'same' ? '' : ' ' + $('pb-msel').value)} ${$('pb-ssel').value === 'off' && $('pb-msel').value === 'off' ? 'no trend filter' : 'with the trend'}, up to ${$('pb-max').value || 2} pullback candles, trigger: ${PBTRIG[$('pb-trig').value]} · newest on top · watching ${pbPool} coin${pbPool === 1 ? '' : 's'}${$('pb-scope').value === 'all' ? '' : $('pb-scope').value === 'box' ? ' in the TF boxes' : ' in Match in all'}` : '';
+  $('pb-sum').textContent = on ? `${$('pb-ssel').value === 'off' ? '' : 'Supertrend' + ($('pb-ssel').value === 'same' ? '' : ' ' + $('pb-ssel').value)}${$('pb-ssel').value === 'off' || $('pb-msel').value === 'off' ? '' : ' + '}${$('pb-msel').value === 'off' ? '' : 'MACD' + ($('pb-msel').value === 'same' ? '' : ' ' + $('pb-msel').value)} ${$('pb-ssel').value === 'off' && $('pb-msel').value === 'off' ? 'no trend filter' : 'with the trend'}, up to ${$('pb-max').value || 2} pullback candles, trigger: ${PBTRIG[$('pb-trig').value]} · newest on top · watching ${pbPool} coin${pbPool === 1 ? '' : 's'}${$('pb-scope').value === 'all' ? '' : $('pb-scope').value === 'box' ? ' in the TF boxes' : $('pb-scope').value === 'own' ? ' in the setup timeframe boxes' : ' in Match in all'}` : '';
   $('pb-res').innerHTML = !on ? '<div class="mu pad">Panel is off</div>' : rows.length ? '<div class="owh six"><span>Coin</span><span>Setup</span><span>MACD</span><span>Stop</span><span>RSI</span><span>Since</span></div>' + rows.map(r => {
     const c = byS.get(r.sym), key = 'pb|' + r.sym, now0 = c && c.s.price ? r.dir * (c.s.price / r.px - 1) * 100 : null, long = r.dir > 0, tip = `${r.sym}: ${long ? 'long' : 'short'} setup on ${r.tf}. ${r.mc != null ? `MACD ${r.mtf} had been ${long ? 'green' : 'red'} for ${r.mc} candles. ` : ''}${r.reds} ${long ? 'red' : 'green'} candle${r.reds > 1 ? 's' : ''} pulled back inside the trend. Trigger: ${r.trig === 'e' ? 'early, ' + r.etf + ' already up' : PBTRIG[r.trig]}. Fired ${since(now - r.last)} ago at ${+r.px.toPrecision(5)}.`;
     return `<div class="row os owrow${fc(key)}"${fs(key)}><div class="owl1 six" title="${tip}"><span class="owsym"><span class="nm"><b>${r.sym}</b></span>${c ? `<span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>` : ''}</span><span class="tfc ${long ? 'obarm' : 'obfire'}"><b>${long ? '▲' : '▼'}</b> ${r.tf} ·${r.reds}</span><span class="tfc ${long ? 'obarm' : 'obfire'}" title="How many candles in a row the MACD histogram had been ${long ? 'green' : 'red'}${r.mtf === r.tf ? ' when the pullback began' : ' on ' + r.mtf}">${r.mc != null ? 'M' + r.mc : '-'}</span><span class="tfc" title="Distance from the entry price to the Supertrend line. That is where the setup is wrong, so it is your stop distance.">${r.gap.toFixed(1)}%</span><span class="tfc">${Math.round(r.rsi)}</span>${now0 !== null ? `<span class="tfc ${now0 >= 0 ? 'obarm' : 'obfire'}" title="Price change since the alert, in the direction of the trade">${sg(now0, 1)}</span>` : '<span class="tfc mu">-</span>'}</div></div>`;
@@ -1393,7 +1396,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label title="Only for the Early trigger. What the lower timeframe must show: Supertrend and MACD both with the trade, or just one of them. Closed candles only.">Early confirm needs${SELECT('pb-ecnd', [['both', 'Supertrend and MACD'], ['st', 'Supertrend only'], ['macd', 'MACD only']], 'both')}</label>
   <label title="Where the Supertrend must agree with the trade. Entry timeframe = the same timeframe as the setup. Pick a higher timeframe to trade only with it, or Off to ignore Supertrend.">Supertrend from${SELECT('pb-ssel', [['same', 'Entry timeframe'], ['off', 'Off'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h']], 'same')}</label>
   <label title="Where the MACD histogram must agree with the trade. Entry timeframe = the same timeframe as the setup. Pick another timeframe to use its MACD, or Off to ignore MACD.">MACD from${SELECT('pb-msel', [['same', 'Entry timeframe'], ['off', 'Off'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h']], 'same')}</label>
-  <label title="Which coins are watched. Complete scan = every coin the scanner has loaded. The other two only watch coins that currently pass your TF box filters, so the filters you set on the boxes decide the list.">Coins to watch${SELECT('pb-scope', [['all', 'Complete scan (all loaded coins)'], ['box', 'Only coins listed in a TF box'], ['match', 'Only coins in Match in all']], 'all')}</label>
+  <label title="Which coins are watched. Complete scan = every coin the scanner has loaded. Any TF box = coins listed in at least one box that is switched on. Setup timeframe box = a long on 5m needs the coin in the green 5m box, a short in the red 5m box, and the HTF gates apply to it. Match in all = the Match in all list.">Coins to watch${SELECT('pb-scope', [['all', 'Complete scan (all loaded coins)'], ['box', 'Only coins listed in any TF box'], ['own', 'Only coins in the setup timeframe box'], ['match', 'Only coins in Match in all']], 'all')}</label>
   <label>Direction${SELECT('pb-side', [['b', 'Long and short'], ['l', 'Long only'], ['s', 'Short only']], 'b')}</label>
   <div class="w2 pbt" title="Timeframes to watch" style="display:flex;flex-wrap:wrap;gap:4px 12px">${PBTF.map(tf => `<label class="ck"><input type="checkbox" id="pb-t-${tf}" data-s${['3m', '5m', '15m'].includes(tf) ? ' checked' : ''}>${tf}</label>`).join('')}</div>
   <label title="At most this many pullback candles in a row (red for a long, green for a short)">Max pullback candles<input id="pb-max" data-s inputmode="numeric" value="2"></label>
