@@ -207,6 +207,7 @@ body.dash .boards{grid-template-rows:minmax(0,40%) repeat(3,minmax(0,1fr))!impor
     <span class="gates oic" title="Global OI filter. Tick every timeframe you want to use and set a min and/or max OI change %. A coin must pass all ticked timeframes. A ticked timeframe with both boxes empty is ignored."><b>OI filter (all ticked must pass)</b><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-1m" data-s>1m</label><input id="oiL-1m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-1m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-3m" data-s>3m</label><input id="oiL-3m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-3m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-5m" data-s>5m</label><input id="oiL-5m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-5m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-15m" data-s>15m</label><input id="oiL-15m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-15m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-30m" data-s>30m</label><input id="oiL-30m" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-30m" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-1h" data-s>1h</label><input id="oiL-1h" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-1h" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-4h" data-s>4h</label><input id="oiL-4h" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-4h" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="oiT-24h" data-s>24h</label><input id="oiL-24h" data-s inputmode="decimal" placeholder="min %" style="width:66px"><input id="oiH-24h" data-s inputmode="decimal" placeholder="max %" style="width:66px"></span></span>
     <span class="gates" title="Global volume filter. Tick a timeframe and set the minimum USDT traded over the last N minutes (N = the timeframe: 5m means the last 5 minutes). It applies to every box on that timeframe, both the green and the red ones. Empty or unticked means no volume filter."><b>Volume min (USDT, last N min)</b><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-1m" data-s>1m</label><input id="gv-1m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-3m" data-s>3m</label><input id="gv-3m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-5m" data-s checked>5m</label><input id="gv-5m" data-s inputmode="numeric" placeholder="min USDT" value="100000" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-15m" data-s>15m</label><input id="gv-15m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-30m" data-s>30m</label><input id="gv-30m" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-1h" data-s>1h</label><input id="gv-1h" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gv-on-4h" data-s>4h</label><input id="gv-4h" data-s inputmode="numeric" placeholder="min USDT" value="" style="width:92px"></span></span>
     <span class="gates" title="Relative volume filter. Compares the volume of the last N minutes (N = the timeframe) with this coin's own normal volume for the same length of time, measured over the 2 hours before (3 hours for 1h). 3 means at least 3 times normal. It applies to every box on that timeframe, green and red. Empty or unticked means off. 4h is not offered because there is not enough history."><b>Relative volume min (× normal)</b><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-1m" data-s>1m</label><input id="gr-1m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-3m" data-s>3m</label><input id="gr-3m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-5m" data-s>5m</label><input id="gr-5m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-15m" data-s>15m</label><input id="gr-15m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-30m" data-s>30m</label><input id="gr-30m" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span><span class="oirow"><label class="ck"><input type="checkbox" id="gr-on-1h" data-s>1h</label><input id="gr-1h" data-s inputmode="decimal" placeholder="× normal" value="" style="width:80px"></span></span>
+    <span class="gates" title="Both MACD lines (DIF and DEA) above 0 on that timeframe. Red columns and shorts need both below 0."><label class="ck"><input type="checkbox" id="g-mz" data-s><b>MACD lines above 0</b></label></span>
     <span class="gates" title="Gates follow box colour. A green gate filters lower green boxes, a red gate lower red boxes, and a white gate every lower box. Only a white gate filters white boxes."><b>HTF gates</b><label class="ck g"><input type="checkbox" id="htf-3m" data-s>3m▲</label><label class="ck g"><input type="checkbox" id="htf-5m" data-s>5m▲</label><label class="ck g"><input type="checkbox" id="htf-15m" data-s>15m▲</label><label class="ck g"><input type="checkbox" id="htf-30m" data-s>30m▲</label><label class="ck g"><input type="checkbox" id="htf-1h" data-s>1h▲</label><label class="ck r"><input type="checkbox" id="htf-3mR" data-s>3m▼</label><label class="ck r"><input type="checkbox" id="htf-5mR" data-s>5m▼</label><label class="ck r"><input type="checkbox" id="htf-15mR" data-s>15m▼</label><label class="ck r"><input type="checkbox" id="htf-30mR" data-s>30m▼</label><label class="ck r"><input type="checkbox" id="htf-1hR" data-s>1h▼</label><label class="ck "><input type="checkbox" id="htf-4h" data-s>4h</label></span>
     <label>Re-scan every<select id="auto" data-s><option value="30">30 s</option><option value="60" selected>60 s</option><option value="180">3 min</option><option value="0">Manual</option></select></label>
     <button id="go">Scan now</button>
@@ -439,7 +440,7 @@ function pbState(H, L, C) {   // Supertrend direction and line, MACD histogram, 
   const st = supertrend(H, L, C); if (!st) return null;
   const e12 = ema(C, 12), e26 = ema(C, 26), m = e12.map((x, i) => x - e26[i]), sig = ema(m, 9), n = C.length - 1;
   const h = i => m[i] - sig[i], pos = h(n) > 0; let k = n; while (k > 0 && (h(k - 1) > 0) === pos) k--;
-  return { dir: st.dir, line: st.line, hist: h(n), run: n - k + 1 };   // run = how many candles in a row the MACD histogram has had this sign
+  return { dir: st.dir, line: st.line, hist: h(n), dif: m[n], dea: sig[n], run: n - k + 1 };   // run = how many candles in a row the MACD histogram has had this sign
 }
 // side 1 = long (pullback of red candles), -1 = short (pullback of green candles). Uses closed candles only.
 const pbNow = bar => bar && bar.cl && bar.cl.length >= 40 ? pbState(bar.h, bar.l, bar.cl) : null;   // state of a timeframe on its closed candles
@@ -486,26 +487,27 @@ function t3Bang() {   // three heavy drum-like bangs
     o.connect(g); g.connect(master); n.buffer = buf; n.connect(master); o.start(at); o.stop(at + 0.32); n.start(at);
   });
 }
-function t3Green(b, ind) {   // [green on the last closed candle, green on the one before], or null if not enough candles
+function t3State(b) {   // state on the last closed candle and the one before, or null if not enough candles
   if (!b || !b.cl || b.cl.length < 41) return null;
-  return [0, 1].map(back => { const n = b.cl.length - back, p = pbState(b.h.slice(0, n), b.l.slice(0, n), b.cl.slice(0, n)); return p && (ind === 'st' ? p.dir > 0 : p.hist > 0); });
+  const g = [0, 1].map(back => { const n = b.cl.length - back; return pbState(b.h.slice(0, n), b.l.slice(0, n), b.cl.slice(0, n)); });
+  return g[0] && g[1] ? g : null;
 }
 function trackT3(coins, now, fresh) {
   const el = $('t3-res'); if (!$('t3-on').checked) { el.innerHTML = ''; t3Seen.clear(); return; }
-  const ind = $('t3-ind').value, name = ind === 'st' ? 'Supertrend' : 'MACD', showMs = (+$('pb-show').value || 10) * 60000;
+  const ind = $('t3-ind').value, name = ind === 'st' ? 'Supertrend' : 'MACD', showMs = (+$('va-show').value || 10) * 60000;
   const rows = [...coins].sort((a, b) => b.chg - a.chg).slice(0, 3).map(c => {
     const sym = c.s.sym, chips = ['1m', '3m', '5m'].map(tf => {
-      const b = c.s.c[tf], g = t3Green(b, ind), key = sym + '|' + tf + '|' + ind;
+      const b = c.s.c[tf], q = t3State(b), g = q && q.map(p => ind === 'st' ? p.dir > 0 : p.hist > 0), key = sym + '|' + tf + '|' + ind;
       if (!g) return `<span class="tfc">${tf} …</span>`;
       const seen = t3Seen.get(key);
-      if (seen !== undefined && b.lastT !== seen && g[0] && !g[1]) {
+      if (seen !== undefined && b.lastT !== seen && g[0] && !g[1] && mzOk(c.s, tf, 1)) {
         t3Fired.set(key, now);
         fresh.push({ iv: tf, sym, kind: 'pb', t3: name, dir: 1, time: now });
         flashAt.set('pb|' + sym, now);
       }
       t3Seen.set(key, b.lastT);
       const hot = g[0] && now - (t3Fired.get(key) || 0) <= showMs;
-      return `<span class="tfc ${g[0] ? 'obarm' : 'obfire'}">${hot ? '💥 <b>' + tf + ' NEW</b>' : tf + (g[0] ? ' ▲' : ' ▼')}</span>`;
+      return `<span class="tfc ${g[0] ? 'obarm' : 'obfire'}">${hot ? '💥 <b>NEW</b> ' : ''}${tf} M${q[0].hist > 0 ? '▲' : '▼'} ST${q[0].dir > 0 ? '▲' : '▼'}</span>`;
     }).join('');
     return `<div class="row os"><b>${sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span><div class="tfs">${chips}</div></div>`;
   }).join('');
@@ -513,6 +515,7 @@ function trackT3(coins, now, fresh) {
 }
 const pbWait = new Map();
 const pb1 = (c, sd) => { const q = pbNow(c.s.c['1m']); return !!q && q.hist * sd > 0; };   // 1m MACD with the trade on the last closed candle
+const mzOk = (s, tf, sd) => { if (!$('g-mz').checked) return true; const p = pbNow(s.c[tf]); return !!p && p.dif * sd > 0 && p.dea * sd > 0; };   // global MACD zero-line filter, closed candles
 function trackPB(coins, now, fresh) {
   if (!$('pb-on').checked) { pbWait.clear(); return; }
   const trig = $('pb-trig').value, sd0 = $('pb-side').value, tfs = PBTF.filter(tf => $('pb-t-' + tf).checked), maxRed = Math.max(1, Math.round(num($('pb-max').value) || 2)), rsiCap = num($('pb-rsi').value), gapMax = num($('pb-gap').value), rvMin = num($('pb-rv').value), hold = $('pb-hold').checked, keepM = $('pb-mk').checked, mMin = num($('pb-mmin').value), mMax = num($('pb-mmax').value), sides = sd0 === 'b' ? [1, -1] : [sd0 === 'l' ? 1 : -1], mSel = $('pb-msel').value, sSel = $('pb-ssel').value, eTf = $('pb-etf').value, eCnd = $('pb-ecnd').value;
@@ -533,6 +536,7 @@ function trackPB(coins, now, fresh) {
     pbSeen.set(key, now);
     if (pbBase) return;
     const fire = (r, px) => {
+      if (!mzOk(c.s, tf, sd)) return;
     pbl.set(`${sym}|${tf}|${sd}`, { sym, tf, dir: sd, reds: r.reds, gap: r.gap, rsi: r.rsi, mc: r.mc, mtf: mSel === 'same' ? tf : mSel, px, trig, etf: eTf, last: now });
     fresh.push({ iv: tf, sym, kind: 'pb', dir: sd, time: now, reds: r.reds, gap: r.gap, rsi: r.rsi, mc: r.mc, mtf: mSel === 'same' ? tf : mSel, trig, etf: eTf });
     BOXES.forEach(x => flashAt.set(x.id + '|' + sym, now)); flashAt.set('all|' + sym, now); flashAt.set('pb|' + sym, now);
@@ -993,11 +997,11 @@ async function oiLoadCoin(coin) {
   }
   const usdHist = hist.filter(([ts]) => pseed.has(Math.floor(ts * 1000 / 300000))).map(([ts, v]) => [ts, v * pseed.get(Math.floor(ts * 1000 / 300000))]);
   const usd = price ? live.total * price : 0, ch = oiChanges(hist, now, live.total), chUsd = price && usdHist.length ? oiChanges(usdHist, now, usd) : {};
-  hist.push([now, live.total]); if (price) usdHist.push([now, usd]); oiTrim(hist); oiTrim(usdHist);
-  oiStore.set(coin, { spec, hist, usdHist, ch, chUsd, total: live.total, usd, ts: now });
+  hist.push([now, live.total]); if (price) usdHist.push([now, usd]); oiTrim(hist); oiTrim(usdHist);  oiStore.set(coin, { spec, hist, usdHist, ch, chUsd, total: live.total, usd, ts: now });
 }
 async function oiPollOne(coin) {
-  const o = oiStore.get(coin), price = (store.get(coin) || {}).price, r = await oiPoll(o.spec, price), now = Date.now() / 1000;  o.ch = oiChanges(o.hist, now, r.total); o.hist.push([now, r.total]); oiTrim(o.hist);
+  const o = oiStore.get(coin), price = (store.get(coin) || {}).price, r = await oiPoll(o.spec, price), now = Date.now() / 1000;
+  o.ch = oiChanges(o.hist, now, r.total); o.hist.push([now, r.total]); oiTrim(o.hist);
   if (price) { const usd = r.total * price; o.chUsd = oiChanges(o.usdHist, now, usd); o.usdHist.push([now, usd]); oiTrim(o.usdHist); o.usd = usd; }
   o.total = r.total; o.ts = now;
 }
@@ -1210,6 +1214,7 @@ function refresh() {
   });
   const gates = BOXES.filter(b => $('htf-' + b.id) && $('htf-' + b.id).checked);
   if (gates.length) coins.forEach(c => { const base = { ...c.ok }; gates.forEach(g => BOXES.forEach(b => { if (gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) c.ok[b.id] = c.ok[b.id] && base[g.id]; })); });
+  if ($('g-mz').checked) coins.forEach(c => BOXES.forEach(b => { c.ok[b.id] = c.ok[b.id] && mzOk(c.s, b.iv, b.side === 'r' ? -1 : 1); }));
   const fresh = [];
   trackOW(coins, now, fresh);
   trackXR(coins, now, fresh);
@@ -1425,6 +1430,9 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label title="Ignore coins whose total open interest is below this many USDT. Needs the OI option on. Empty turns it off.">Min OI (USDT)<input id="va-oiv" data-s inputmode="numeric" placeholder="Off"></label>
   <label title="Each coin stays listed this many minutes after its alert">Show alerts for (minutes)<input id="va-show" data-s inputmode="numeric" value="10"></label></div>
   <div class="mu owsum" id="va-sum"></div>
+  <div class="cf"><label class="ck w2"><input type="checkbox" id="t3-on" data-s checked>Top 3 monitor (1m, 3m, 5m)</label>
+  <label>Top 3 red → green on${SELECT('t3-ind', [['macd', 'MACD'], ['st', 'Supertrend']], 'macd')}</label></div>
+  <div id="t3-res"></div>
   <div class="spc" id="va-spc"></div><div id="va-res" class="reslist"></div></section>`
   + `<section class="box ow r6" style="order:2"><div class="bh"><label class="ck"><input type="checkbox" id="ow-on" data-s checked><b>RSI 90 watch</b></label><span class="mu" id="ow-n"></span><button type="button" id="ow-reset" class="rbtn" title="Empties the watch list and its timers. Your settings are not touched.">Reset list</button></div>
   <div class="mu owsum" id="ow-sum"></div>
@@ -1468,10 +1476,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label class="ck w2" title="The pullback candles must not reach the Supertrend line"><input type="checkbox" id="pb-hold" data-s checked>Pullback must stay clear of Supertrend</label>
   <label class="ck w2" title="Hold the alert until the 1m MACD histogram is green (red for a short)"><input type="checkbox" id="pb-w1" data-s>Wait for 1m MACD green</label>
   <label title="Each entry stays listed this many minutes after its alert">Show alerts for (minutes)<input id="pb-show" data-s inputmode="numeric" value="10"></label></div>
-  <div class="cf"><label class="ck w2"><input type="checkbox" id="t3-on" data-s checked>Top 3 monitor (1m, 3m, 5m)</label>
-  <label>Top 3 red → green on${SELECT('t3-ind', [['macd', 'MACD'], ['st', 'Supertrend']], 'macd')}</label></div>
   <div class="mu owsum" id="pb-sum"></div>
-  <div id="t3-res"></div>
   <div id="pb-res" class="reslist"></div></section></div>`;
 
 const SAVE = 'moversCfg2';
