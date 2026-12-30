@@ -1277,6 +1277,14 @@ function refresh() {
   updM(now);
   updE(now);
   first = false; dirty = false;
+  const mvMin = +$('mv-min').value || 5, mv = [];
+  coins.forEach(c => IVS.forEach(tf => {
+    const b = c.s.c[tf], n = b && b.cl ? b.cl.length : 0; if (n < 41 || !c.st[tf] || !mzOk(c.s, tf, 1)) return;
+    const up = (b.cl[n - 1] / b.cl[n - 2] - 1) * 100, p = up >= mvMin && pbNow(b);
+    if (p) mv.push({ sym: c.s.sym, tf, up, green: p.hist > 0, rsi: c.st[tf].rsi, chg: c.chg });
+  }));
+  mv.sort((a, b) => b.up - a.up);
+  $('mv-res').innerHTML = `<div class="mu" style="font-size:12px">Last closed candle up ${mvMin}% or more · ${mv.length}</div>` + mv.map(r => `<div class="row os"><b>${r.sym}</b><span class="sm ${r.chg >= 0 ? 'up' : 'dn'}">24h ${sg(r.chg, 1)}</span><div class="tfs"><span class="tfc">${r.tf} +${r.up.toFixed(1)}%</span><span class="tfc">RSI ${r.rsi.toFixed(0)}</span><span class="tfc ${r.green ? 'obarm' : 'obfire'}">MACD ${r.green ? '▲' : '▼'}</span></div></div>`).join('');
   $('stats').innerHTML = `<b>${coins.length}</b> coins in the 24h universe · ${onb.map(b => b.label + ' ' + coins.filter(c => c.ok[b.id]).length).join(' · ')} · history loaded ${loaded}${$('cmode').value === 'live' ? ' · live candles' : ''}${uniInfo()}${oiText()}`;
 }
 async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error(r.status + ' ' + r.statusText); return r.json(); }
@@ -1446,7 +1454,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <div class="spc" id="ow-spc"></div><div id="ow-res" class="reslist"></div></section>`
   + `<div class="trk">
   
-  <section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div></section>
+  <section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div><div class="cf"><label>Candle closed up at least %<input type="number" id="mv-min" data-s value="5" min="0" step="0.5"></label></div><div id="mv-res" class="reslist"></div></section>
   <section class="box al"><div class="bh"><b>Bearish alignment</b><span class="mu" id="al-n"></span></div>
   <div class="alg"><div class="alr"><b title="Supertrend is red (down)">ST red</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-st-${tf}" data-s>${tf}</label>`).join('')}</div>
   <div class="alr"><b title="MACD histogram is below zero">MACD red</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-m-${tf}" data-s>${tf}</label>`).join('')}</div>
