@@ -1087,6 +1087,7 @@ function trackEF(coins, now, fresh) {
     efL.unshift({ sym: c.s.sym, tf, t: now }); efL.length = Math.min(efL.length, 20);
     fresh.push({ iv: tf, sym: c.s.sym, kind: 'pb', ef: true, dir: -1, time: now }); flashAt.set('pb|' + c.s.sym, now);
   }));
+  while (efL.length && now - efL[efL.length - 1].t > 300000) efL.pop();   // rows leave after 5 minutes
   $('ef-res').innerHTML = efL.map(r => `<div class="row os"><b>${r.sym}</b><span class="tfc obfire">${r.tf} EMA ▼ · MACD red</span><span class="mu">${new Date(r.t).toLocaleTimeString()}</span></div>`).join('');
 }
 function oiLine(c, w0) {
@@ -1827,9 +1828,10 @@ function trackLow(coins) {
   ow.insertBefore(lowBox, spc);                      // settings, directly under the RSI 90 settings
   ow.insertBefore($('low-res'), $('ow-res'));        // alerts, together with the RSI 90 alerts
   $('st-res').before($('va-spc'));                   // Supertrend ticks count as settings
-  ['all', 'al'].forEach(k => { const d = document.createElement('div'); d.id = k + '-spc'; $(k + '-res').before(d); });
+  $('va-spc').after($('t3-res'));                  // Top 3 is a result, so it starts at the level line
+  ['all', 'al', 'pb'].forEach(k => { const d = document.createElement('div'); d.id = k + '-spc'; $(k + '-res').before(d); });
   alignRes = () => {
-    const ids = ['xp', 'ow', 'va', 'all', 'al'].map(k => $(k + '-spc'));
+    const ids = ['xp', 'ow', 'va', 'all', 'al', 'pb'].map(k => $(k + '-spc'));
     ids.forEach(e => { e.style.height = '0px'; });
     const top = e => { const b = e.closest('.box'); return e.getBoundingClientRect().top - b.getBoundingClientRect().top + b.scrollTop; };
     const tops = ids.map(top), mx = Math.max(...tops);
