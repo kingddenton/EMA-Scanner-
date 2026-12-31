@@ -342,6 +342,7 @@ function alertText(a) {
   if (a.kind === 'xr') return head + `RSI ${a.rsi.toFixed(1)} on ${a.iv} <span class="mu">(alarm ${a.thr})</span>`;
   if (a.kind === 'pa') return head + `${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}% in ${a.iv} <span class="mu">(alarm ${a.thr}%)</span>`;
   if (a.kind === 'va') return head + `vol ${fmtX(a.mult)} in ${a.iv} <span class="mu">· ${fmtUsd(a.vol)} · ${a.pct >= 0 ? '+' : ''}${a.pct.toFixed(1)}%${a.buy != null ? ' · buy ' + Math.round(a.buy) + '%' : ''}${a.oi != null ? ' · OI ' + (a.oi >= 0 ? '+' : '') + a.oi.toFixed(1) + '%' : ''}</span>`;
+  if (a.ef) return head + `▼ <b>EMA FLIP ${a.iv}</b> 7 crossed under 25, MACD red`;
   if (a.t3) return head + `💥 <b>TOP 3 ${a.iv}</b> ${a.t3} red → green`;
   if (a.kind === 'pb') return head + `<b>${a.dir > 0 ? '▲ LONG' : '▼ SHORT'} ${a.iv}</b> after ${a.reds} ${a.dir > 0 ? 'red' : 'green'} <span class="mu">${a.mc != null ? `· MACD ${a.mc} candles${a.mtf !== a.iv ? ' on ' + a.mtf : ''} ` : ''}· trigger ${a.trig === 'e' ? 'early, ' + a.etf + ' up' : PBTRIG[a.trig]} · stop ${a.gap.toFixed(1)}% · RSI ${Math.round(a.rsi)}</span>`;
   if (a.kind === 'ow') { const rsiOn = a.hits ? OWTF_R.filter(t => a.hits[t]).map(t => `${t} ${Math.round(a.hits[t])}`).join(' · ') : `peak ${Math.round(a.peak)}`; return head + `<b>MACD ${a.iv} red ▼</b> <span class="mu">· flip #${a.n}</span><div class="mu ai">RSI reached 90 on: ${rsiOn} · armed until ${new Date(a.until).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>${a.info ? `<div class="mu ai">${a.info}</div>` : ''}`; }
@@ -1033,6 +1034,61 @@ function netFlow(c, tf, n = 1) { const b = c.s.c[tf]; return b && b.tq && b.q &&
 // "100k", "1.5m", "250,000" -> number; empty or unreadable -> null (filter off)
 function amount(v) { const m = /^\s*([\d.]+)\s*([km]?)\s*$/i.exec(String(v).replace(/,/g, '')); const n = m ? m[1] * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1) : NaN; return isNaN(n) ? null : n; }
 function netTag(c, tf) { const v = netFlow(c, tf); return v === null || isNaN(v) ? '' : `<span class="${v >= 0 ? 'up' : 'dn'}" title="Net volume on the last closed ${tf} candle: taker buys minus taker sells, USDT">Net ${v >= 0 ? '+' : '-'}$${compact(Math.abs(v))}</span>`; }
+// ---- 10% log: records each long volume-spike / pullback / Top 3 alert, then whether price hit +target or -stop first within 24h
+let tlog = []; try { tlog = JSON.parse(localStorage.getItem('t10log') || '[]'); } catch (e) {}
+const tSave = () => { try { localStorage.setItem('t10log', JSON.stringify(tlog.slice(-1000))); } catch (e) {} };
+function trackLog(coins, now, fresh) {
+  const by = new Map(coins.map(c => [c.s.sym, c])), up = 10, dn = 5;
+  fresh.filter(a => (a.kind === 'va' || a.kind === 'pb') && a.dir !== -1).forEach(a => {
+    const c = by.get(a.sym); if (!c || !c.s.price || tlog.some(r => r.coin === a.sym && now - r.t < 86400000)) return;
+    const iv = a.iv || '5m', st = c.st[iv], od = oiStore.get(a.sym);
+    tlog.push({ coin: a.sym, t: now, from: a.t3 ? 'top3' : a.kind === 'va' ? 'volume spike' : 'pullback', tf: iv, price: c.s.price, chg24: c.chg, rsi: st ? st.rsi : null,
+      oi1h: od?.ch?.['1h'] ?? null, oiUsd: od?.usd ?? null, net: netFlow(c, iv), max: 0, min: 0, result: 'open', seen: now, gap: false });
+  });
+  tlog.filter(r => r.result === 'open').forEach(r => {
+    const c = by.get(r.coin), b = c && c.s.c['1m'];
+    if (b && b.lastT) {   // closed 1m candles that opened after the last one checked
+      const n = Math.floor((b.lastT - r.seen) / 60000) + 1, len = b.h.length;
+      if (n > len) r.gap = true;
+      for (let i = Math.max(0, len - Math.max(0, n)); i < len && r.result === 'open'; i++) {
+        if (b.lastT - (len - 1 - i) * 60000 > r.t + 86400000) break;
+        const hi = (b.h[i] / r.price - 1) * 100, lo = (b.l[i] / r.price - 1) * 100;
+        r.max = Math.max(r.max, hi); r.min = Math.min(r.min, lo);
+        if (lo <= -dn) r.result = 'stop'; else if (hi >= up) r.result = 'target';   // both in one candle counts as the stop
+      }
+      r.seen = Math.max(r.seen, b.lastT + 60000);
+    }
+    if (r.result === 'open' && now - r.t > 86400000) r.result = 'neither';
+  });
+  tSave();
+  const count = k => tlog.filter(r => r.result === k).length;
+  $('tl-n').textContent = `${tlog.length} logged · +10% first: ${count('target')} · -5% first: ${count('stop')} · neither: ${count('neither')} · open: ${count('open')}`;
+}
+document.addEventListener('click', e => {
+  if (e.target.id === 'tl-clear' && confirm('Delete the whole 10% log?')) { tlog = []; tSave(); $('tl-n').textContent = 'Log cleared'; }
+  if (e.target.id !== 'tl-csv') return;
+  const cols = ['coin', 'time', 'from', 'tf', 'price', 'chg24', 'rsi', 'oi1h', 'oiUsd', 'net', 'max', 'min', 'result', 'gap'], a = document.createElement('a');
+  const lines = tlog.map(r => cols.map(k => k === 'time' ? new Date(r.t).toISOString() : r[k] ?? '').join(','));
+  a.href = URL.createObjectURL(new Blob([[cols.join(), ...lines].join('\n')], { type: 'text/csv' }));
+  a.download = 'ten-percent-log.csv'; document.body.append(a); a.click(); a.remove();
+});
+// ---- EMA bearish flip: MACD already red, then EMA 7 crosses below EMA 25 on a closed candle
+const efSeen = new Map(), efL = [];
+function trackEF(coins, now, fresh) {
+  if (!$('ef-on').checked) { efSeen.clear(); $('ef-res').innerHTML = ''; return; }
+  const min = num($('ef-min').value);
+  coins.forEach(c => ['1m', '3m', '5m', '15m', '30m', '1h'].forEach(tf => {
+    const b = c.s.c[tf], key = c.s.sym + '|' + tf;
+    if (!$('ef-' + tf).checked || !b || !b.cl || b.cl.length < 41) { efSeen.delete(key); return; }
+    const seen = efSeen.get(key); if (seen === b.lastT) return; efSeen.set(key, b.lastT);
+    if (seen === undefined || (min !== null && !(c.chg >= min))) return;
+    const C = b.cl, n = C.length - 1, e7 = ema(C, 7), e25 = ema(C, 25), a = ema(C, 12), z = ema(C, 26), m = a.map((v, i) => v - z[i]), sig = ema(m, 9);
+    if (!(e7[n] < e25[n] && e7[n - 1] >= e25[n - 1] && m[n] < sig[n] && m[n - 1] < sig[n - 1])) return;
+    efL.unshift({ sym: c.s.sym, tf, t: now }); efL.length = Math.min(efL.length, 20);
+    fresh.push({ iv: tf, sym: c.s.sym, kind: 'pb', ef: true, dir: -1, time: now }); flashAt.set('pb|' + c.s.sym, now);
+  }));
+  $('ef-res').innerHTML = efL.map(r => `<div class="row os"><b>${r.sym}</b><span class="tfc obfire">${r.tf} EMA ▼ · MACD red</span><span class="mu">${new Date(r.t).toLocaleTimeString()}</span></div>`).join('');
+}
 function oiLine(c, w0) {
   const o = c.oi;
   if (!o) return oiActive() ? `<div class="oi mu">OI ${oiBlocked ? 'blocked in your region' : Date.now() < oiPauseUntil ? 'paused (rate limit)' : oiFailed.get(c.s.sym) > Date.now() ? 'not available for this coin' : 'loading, this takes a minute or two'}</div>` : '';
@@ -1238,6 +1294,7 @@ function refresh() {
   trackVA(coins, now, fresh);
   trackPB(coins, now, fresh);
   trackT3(coins, now, fresh);
+  trackEF(coins, now, fresh);
   BOXES.forEach(b => {
     const f = cfg[b.id]; if (!f.on) return;
     coins.forEach(c => {
@@ -1253,6 +1310,7 @@ function refresh() {
   });
   if (coins.length) alertBase = false;
   if (alerted.size > 3000) for (const [k, t] of alerted) if (now - t > 3600000) alerted.delete(k);
+  trackLog(coins, now, fresh);
   if (fresh.length) { const kept = {}; log = fresh.concat(log).filter(a => (kept[a.kind] = (kept[a.kind] || 0) + 1) <= ALERT_KEEP); renderAlerts(); const hasW = fresh.some(a => a.kind === 'ow'), hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'), va = fresh.filter(a => a.kind === 'va'), pb = fresh.filter(a => a.kind === 'pb' && !a.t3), t3 = fresh.some(a => a.t3); let wait = 0; const play = (fn, ms) => { if (wait) setTimeout(fn, wait); else fn(); wait += ms; }; if (hasW) play(redAlarm, 3600); if (hasX) play(siren, 3600); const hasPC = fresh.some(a => a.kind === 'pc'); if (hasPC) play(moverChime, 2800); if (pa.length) play(() => priceAlarm(pa[0].dir > 0), 2000); if (va.length) play(volAlarm, 2200); if (t3) play(t3Bang, 1500); if (pb.length) play(() => pbAlarm(pb[0].dir > 0), 1500); if (!hasW && !hasX && !hasPC && !pa.length && !va.length && !pb.length && !t3) beep(fresh.some(a => a.dir > 0)); }
   const mark = key => { seen.add(key); if (!matchedAt.has(key)) matchedAt.set(key, first ? 0 : now); };
   BOXES.forEach(b => {
@@ -1465,6 +1523,8 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <div class="spc" id="ow-spc"></div><div id="ow-res" class="reslist"></div></section>`
   + `<div class="trk">
   
+  <section class="box"><div class="bh"><label class="ck"><input type="checkbox" id="ef-on" data-s checked><b>EMA bearish flip (MACD red)</b></label></div><div class="cf"><label class="ck"><input type="checkbox" id="ef-1m" data-s>1m</label> <label class="ck"><input type="checkbox" id="ef-3m" data-s>3m</label> <label class="ck"><input type="checkbox" id="ef-5m" data-s checked>5m</label> <label class="ck"><input type="checkbox" id="ef-15m" data-s checked>15m</label> <label class="ck"><input type="checkbox" id="ef-30m" data-s>30m</label> <label class="ck"><input type="checkbox" id="ef-1h" data-s>1h</label> <label>Only coins with 24h change at least %<input id="ef-min" data-s inputmode="decimal" placeholder="Any"></label></div><div id="ef-res" class="reslist"></div></section>
+  <section class="box"><div class="bh"><b>10% log</b></div><div class="mu" id="tl-n">Nothing logged yet</div><button type="button" id="tl-csv">Download CSV</button> <button type="button" id="tl-clear">Clear log</button></section>
   <section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div><div class="cf"><label>5m candle closed up at least %<input type="number" id="mv-min" data-s value="5" min="0" step="0.5"></label></div><div id="mv-res" class="reslist"></div></section>
   <section class="box al"><div class="bh"><b>Bearish alignment</b><span class="mu" id="al-n"></span></div>
   <div class="alg"><div class="alr"><b title="Supertrend is red (down)">ST red</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-st-${tf}" data-s>${tf}</label>`).join('')}</div>
