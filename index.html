@@ -1104,7 +1104,7 @@ function oiText() {
   return ' · OI ' + (oiBlocked ? 'blocked in your region (HTTP 451/403), try a VPN' : Date.now() < oiPauseUntil ? 'paused after a rate limit, resumes in ' + Math.max(1, Math.ceil((oiPauseUntil - Date.now()) / 60000)) + ' min' : have + '/' + n + ' coins loaded');
 }
 function applyOiUi() { document.body.classList.toggle('oi-on', $('oiOn').value === '1'); }
-const OWTF_R = ['5m', '15m', '30m', '1h'], OWTF_M = ['3m', '5m', '15m', '30m'], OWKEY = 'moversOW';
+const OWTF_R = ['1m', '5m', '15m', '30m', '1h'], OWTF_M = ['1m', '3m', '5m', '15m', '30m'], OWKEY = 'moversOW';
 const owl = new Map(), owHot = new Set(); let owDirty = false;
 try { (JSON.parse(localStorage.getItem(OWKEY) || '[]')).forEach(e => { e.lastBull = {}; e.lastAlarm = e.lastAlarm || {}; owl.set(e.sym, e); }); } catch (e) {}
 const owBase = e => Math.max(e.firstRed || e.since, e.renewAt || 0);
@@ -1525,7 +1525,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   + `<div class="trk">
   
   <section class="box"><div class="bh"><label class="ck"><input type="checkbox" id="ef-on" data-s checked><b>EMA bearish flip (MACD red)</b></label></div><div class="cf"><label class="ck"><input type="checkbox" id="ef-1m" data-s>1m</label> <label class="ck"><input type="checkbox" id="ef-3m" data-s>3m</label> <label class="ck"><input type="checkbox" id="ef-5m" data-s checked>5m</label> <label class="ck"><input type="checkbox" id="ef-15m" data-s checked>15m</label> <label class="ck"><input type="checkbox" id="ef-30m" data-s>30m</label> <label class="ck"><input type="checkbox" id="ef-1h" data-s>1h</label> <label>Only coins with 24h change at least %<input id="ef-min" data-s inputmode="decimal" placeholder="Any"></label></div><div id="ef-res" class="reslist"></div></section>
-  <section class="box"><div class="bh"><b>10% log</b></div><div class="mu" id="tl-n">Nothing logged yet</div><button type="button" id="tl-csv">Download CSV</button> <button type="button" id="tl-clear">Clear log</button></section>
+  <section class="box" id="tl-box" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0"><b>10% log</b><span class="mu" id="tl-n">Nothing logged yet</span><button type="button" id="tl-csv">Download CSV</button> <button type="button" id="tl-clear">Clear log</button></section>
   <section class="box all"><div class="bh"><b>Match in all enabled boxes</b><span class="mu" id="all-n"></span></div><div id="all-res"></div><div class="cf"><label>5m candle closed up at least %<input type="number" id="mv-min" data-s value="5" min="0" step="0.5"></label></div><div id="mv-res" class="reslist"></div></section>
   <section class="box al"><div class="bh"><b>Bearish alignment</b><span class="mu" id="al-n"></span></div>
   <div class="alg"><div class="alr"><b title="Supertrend is red (down)">ST red</b>${OSTF.map(tf => `<label class="ck"><input type="checkbox" id="al-st-${tf}" data-s>${tf}</label>`).join('')}</div>
@@ -1828,6 +1828,7 @@ function trackLow(coins) {
   ow.insertBefore(lowBox, spc);                      // settings, directly under the RSI 90 settings
   ow.insertBefore($('low-res'), $('ow-res'));        // alerts, together with the RSI 90 alerts
   $('st-res').before($('va-spc'));                   // Supertrend ticks count as settings
+  $('stats').after($('tl-box'));                   // 10% log strip sits above the panels
   $('va-spc').after($('t3-res'));                  // Top 3 is a result, so it starts at the level line
   ['all', 'al', 'pb'].forEach(k => { const d = document.createElement('div'); d.id = k + '-spc'; $(k + '-res').before(d); });
   alignRes = () => {
