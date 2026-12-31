@@ -309,7 +309,7 @@ const rvOf = tf => { const c = $('gr-on-' + tf); return c && c.checked ? num($('
 const volOf = tf => { const c = $('gv-on-' + tf); return c && c.checked ? num($('gv-' + tf).value) : null; };
 function readCfg(iv) {
   const g = x => $(iv + '-' + x);
-  return { on: g('on').checked, min: num(g('min').value), max: num(g('max').value), macd: g('macd').value, hist: g('hist').value, histN: num(g('histN').value), dh: num(g('dh').value), dhN: num(g('dhN').value), ema: g('ema').value, emaN: num(g('emaN').value), emaG: num(g('emaG').value), emaS: num(g('emaS').value), macdM: num(g('macdM').value), macdN: num(g('macdN').value), sup: g('sup').value, supM: num(g('supM').value), supN: num(g('supN').value), vol: volOf(BX[iv].iv), rv: rvOf(BX[iv].iv), pmin: num(g('pmin').value), pmax: num(g('pmax').value), pN: num(g('pN').value), am: g('am').value, as: g('as').value, inall: g('inall').checked, oiw: g('oiw').value, oimin: num(g('oimin').value), oimax: num(g('oimax').value) };
+  return { on: g('on').checked, min: num(g('min').value), max: num(g('max').value), macd: g('macd').value, hist: g('hist').value, histN: num(g('histN').value), dh: num(g('dh').value), dhN: num(g('dhN').value), ema: g('ema').value, emaN: num(g('emaN').value), emaG: num(g('emaG').value), emaS: num(g('emaS').value), macdM: num(g('macdM').value), macdN: num(g('macdN').value), sup: g('sup').value, supM: num(g('supM').value), supN: num(g('supN').value), vol: volOf(BX[iv].iv), rv: rvOf(BX[iv].iv), pmin: num(g('pmin').value), pmax: num(g('pmax').value), pN: num(g('pN').value), am: g('am').value, as: g('as').value, inall: g('inall').checked, oiw: g('oiw').value, oimin: num(g('oimin').value), oimax: num(g('oimax').value), nv: amount(g('nv').value) };
 }
 const pcOf = (st, n) => { const C = st.cl, L = C.length - 1, base = C[L - Math.max(1, Math.round(n || 1))]; return base ? (C[L] / base - 1) * 100 : null; };
 function pass(st, f, ind) {
@@ -1030,6 +1030,8 @@ async function oiCycle() {
 function oiTick() { if (oiActive() && !oiBusy && store.size) oiCycle(); }
 // net volume flow on closed candles: taker buys minus taker sells, in USDT (tq = taker-buy value, q = total value)
 function netFlow(c, tf, n = 1) { const b = c.s.c[tf]; return b && b.tq && b.q && b.tq.length >= n && b.q.length >= n ? b.tq.slice(-n).reduce((a, v) => a + 2 * v, 0) - b.q.slice(-n).reduce((a, v) => a + v, 0) : null; }
+// "100k", "1.5m", "250,000" -> number; empty or unreadable -> null (filter off)
+function amount(v) { const m = /^\s*([\d.]+)\s*([km]?)\s*$/i.exec(String(v).replace(/,/g, '')); const n = m ? m[1] * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1) : NaN; return isNaN(n) ? null : n; }
 function netTag(c, tf) { const v = netFlow(c, tf); return v === null || isNaN(v) ? '' : `<span class="${v >= 0 ? 'up' : 'dn'}" title="Net volume on the last closed ${tf} candle: taker buys minus taker sells, USDT">Net ${v >= 0 ? '+' : '-'}$${compact(Math.abs(v))}</span>`; }
 function oiLine(c, w0) {
   const o = c.oi;
@@ -1222,7 +1224,7 @@ function refresh() {
   });
   const gates = BOXES.filter(b => $('htf-' + b.id) && $('htf-' + b.id).checked);
   if (gates.length) coins.forEach(c => { const base = { ...c.ok }; gates.forEach(g => BOXES.forEach(b => { if (gateApplies(g, b) && MIN[b.iv] < MIN[g.iv]) c.ok[b.id] = c.ok[b.id] && base[g.id]; })); });
-  coins.forEach(c => BOXES.forEach(b => { c.ok[b.id] = c.ok[b.id] && mzOk(c.s, b.iv, b.side === 'r' ? -1 : 1); }));
+  coins.forEach(c => BOXES.forEach(b => { const sd = b.side === 'r' ? -1 : 1, min = cfg[b.id].nv, v = netFlow(c, b.iv); c.ok[b.id] = c.ok[b.id] && mzOk(c.s, b.iv, sd) && (min === null || (v !== null && v * sd >= min)); }));
   const fresh = [];
   trackOW(coins, now, fresh);
   trackXR(coins, now, fresh);
@@ -1426,6 +1428,7 @@ $('boards').innerHTML = BOXES.map(b => { const id = b.id; return `<section class
   <label>ST min candles<input id="${id}-supM" data-s inputmode="numeric" placeholder="Any"></label><label>ST max candles<input id="${id}-supN" data-s inputmode="numeric" placeholder="Any"></label>
   <label>MACD alarm${SELECT(id + '-am', [['', 'Off'], ['u', 'Flip up'], ['d', 'Flip down'], ['x', 'Either']])}</label><label>ST alarm${SELECT(id + '-as', [['', 'Off'], ['u', 'Flip up'], ['d', 'Flip down'], ['x', 'Either']])}</label>
   <label class="w2 oic">OI change window${SELECT(id + '-oiw', [['', 'Same as this box (' + b.iv + ')'], ['1m', '1m'], ['3m', '3m'], ['5m', '5m'], ['15m', '15m'], ['30m', '30m'], ['1h', '1h'], ['4h', '4h'], ['24h', '24h']])}</label>
+  <label title="Net volume on the last closed candle must be at least this many USDT: buying for green and white columns, selling for red. 100k or 1.5m work.">Min net volume<input id="${id}-nv" data-s placeholder="Any"></label>
   <label class="oic">OI min %<input id="${id}-oimin" data-s inputmode="decimal" placeholder="Any"></label><label class="oic">OI max %<input id="${id}-oimax" data-s inputmode="decimal" placeholder="Any"></label>
   <label class="w2 ck"><input type="checkbox" id="${id}-inall" data-s${b.inall === false ? '' : ' checked'}>Count in “Match in all”</label></div><div class="spc" id="${id}-spc"></div><div id="${id}-res"></div></section>`; }).join('')
   + `<section class="box xp r5" style="order:1"><div class="bh"><label class="ck" title="Very loud alarm when a coin has RSI at or above the level of a ticked timeframe"><input type="checkbox" id="xr-on" data-s checked><b>RSI extreme alert</b></label><span class="mu" id="xp-n"></span></div>
