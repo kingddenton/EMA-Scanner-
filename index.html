@@ -1,1 +1,39 @@
-/mnt/data/index.html
+Binance timeframe scanner
+Timeframe scanner
+Pick a primary indicator, then filter each timeframe by MACD, Supertrend and volume. Coins come from the 24h movers you set.
+MarketFutures (USDⓈ-M)Spot
+Universe24h moversTop and bottom
+Top / bottom N
+RSI period146
+Primary indicatorRSIMACD histogram %Supertrend gap %Volume (USDT)
+24h change min %
+24h change max %
+24h volume min
+Max coins3060100
+Sort byIndicator value24h changeVolumeRSI high → lowRSI low → highOI changeRelative volume
+OIOffOnUSDCoins10 s30 s60 s2 min5 min
+OI filter (all ticked must pass)1m3m5m15m30m1h4h24h
+Volume min (USDT, last N min)1m3m5m15m30m1h4h
+Relative volume min (× normal)1m3m5m15m30m1h
+Min OI (USDT)
+Net volume filter
+MACD lines above 0
+HTF gates3m▲5m▲15m▲30m▲1h▲3m▼5m▼15m▼30m▼1h▼4h
+Re-scan every30 s60 s3 minManual
+Scan now
+CandlesClosedLive
+Price alarmTimeframe1m3m5m15m30mMove %DirectionUpDownEither
+View: page
+Setup tag
+Results (0)
+Filters: shown
+Link scroll
+🔔 Sound: on
+Stream: not connected
+Waiting for first scan.
+Each row: coin and 24h change, indicator value, tags, volume. M is the MACD (12/26/9) histogram direction and how many candles it has stayed that way. S is Supertrend (10, 3) direction and candles since it flipped. Max candles 3 on Bullish MACD means it turned bullish within the last 3 candles. Volume is the USDT traded over the last 1, 3, 5, 15 or 60 minutes (closed 1m candles). Min and Max use the indicator's units. “new” marks coins that started matching in the last 30 seconds. HTF gates: tick one or more higher timeframes and every box below them only shows (and only alarms on) coins that pass the own filters of every ticked higher box, for example 15m MACD bullish and 1h Supertrend up. Alarms: set MACD alarm or ST alarm in a box to get a sound and a line in the Alerts list when a coin that passes that box flips on its latest closed candle. Tap the Sound button once so the browser allows audio. Use volume and indicator filters to keep alarms manageable. Boxes: the top row is 1m, 3m, 5m, 15m and 30m on a green background (bullish coins). The second row is 1h on green, the neutral 4h, and 1m, 3m, 5m, 15m, 30m and 1h on a red background (bearish coins, starting as MACD bearish and Supertrend down and not counted in Match in all). HTF gates are colour-aware: a green gate only filters the green boxes below it, a red gate only filters the red boxes below it, and the 4h gate filters every box below it, so the greens are gated together and the reds are gated together. “Count in Match in all” decides whether a box is required in the combined list; 4h starts unticked. RSI 90 watch: a coin whose RSI reaches the level (default 90) on any ticked timeframe (5m, 15m, 30m, 1h) is added once, with a chip per timeframe showing its highest RSI. It stays listed after RSI falls back. Every time MACD on a ticked timeframe (15m and 30m by default, 3m and 5m optional) flips from green to red, a loud alarm sounds and a line is added to the Alerts panel with the MACD peak, Supertrend, OI, funding and volume context. It stays armed for the chosen time after the first red flip (default 24 hours), or is dropped if no red flip comes within the wait time. The list is saved in this browser. Results log (Results button): every RSI 90 watch red-flip alarm is logged as a short idea, with the price at that moment, then measured 15 minutes, 1 hour and 4 hours later, giving a hit rate and average move per timeframe. MACD histogram dropdown (every box): Expanding keeps coins whose histogram bars grew on the latest candle (momentum building, shown as ↗ on the row); Contracting keeps coins whose bars shrank (momentum fading, shown as ↘). The number beside the arrow is how many candles in a row. The alignment box has the same two checks as ticks. Bearish alignment box (top row): tick Supertrend red, MACD red, shrinking histogram and an RSI range for any of 1m, 3m, 5m and 15m, and it lists every coin that passes all the ticked items at once. It is a check only, with no alarms. RSI alarm (top bar): tick any of 5m, 15m, 30m and 1h and give each its own minimum RSI. If ANY ticked timeframe has a coin at or above its minimum (OR logic), you get the very loud siren, a long vibration, an Alerts line and flashing rows. It uses the live price, so it can fire before the candle closes, and it fires once per coin and timeframe: the coin must fall back below its minimum before that timeframe can alarm again. Coins already above a minimum when you open the page or change a setting do not alarm. Tap Sound once so the browser allows audio. Closed candles only. Candles (top bar): Closed uses only finished candles, so a signal never disappears once shown. Live also counts the candle that is still forming, so signals appear earlier but can appear and vanish before that candle closes. Live needs the stream connected to stay current. Match signal log (Results button): every coin that newly joins Match in all enabled boxes is logged and judged by your target, stop and window (defaults +5% before -2% within 4 hours). Name your current filter set in Setup tag, change the tag when you change the filters, and the Results panel compares tags side by side. EMA 7/25/99 (each box): Bullish keeps coins where EMA 7 is above EMA 25 and EMA 99 sits below both, Bearish is the mirror. Crossed within N candles limits it to fresh crosses (1 means the cross is on the latest candle, and the row shows E▲3 for three candles since), min spread keeps flat, choppy crosses out, and min gap keeps coins hugging the 99 line out. Needs about 120 candles of history. Universe (top bar): 24h movers is the original list (coins whose 24h change is inside your min and max, biggest moves first). Top and bottom takes the N best and the N worst coins by 24h change, so 20 gives 40 coins. Open interest filter (top bar, Futures only, off by default): turn OI On and pick a window, a basis and a minimum and maximum % change. USD matches Coinglass's Binance table (it includes the price move), Coins is the pure change in contracts. OI adds up USDT-M, USDC-M and COIN-M including quarterlies, seeds about 41 hours of 5-minute history for each coin, then re-checks every 30 s to 5 min. The first loads take a minute or two, and until a coin has loaded it is hidden while a minimum or maximum is set. 1m and 3m changes need a few minutes of live checks. It covers the first 80 coins of your universe. Screening data, not advice.
+Results logClear Close
+Target %Stop %Window (hours)Leverage
+Event target %Event stop %Event window (hours)RSI cross level
+Log RSI cross on30m1h
+Log Supertrend flip to green on3m5m15m30m1h4h
