@@ -1701,6 +1701,16 @@ function check99(coins) {
   if (turned) setTimeout(() => tone99([700, 500, 350, 250], 'sawtooth', 0.35), hit ? 1500 : 0);
   draw99();
 }
+// OI change for the searched coin: the scanner's own readings when it tracks the coin (has 1m and 3m), otherwise Binance 5m history
+async function searchOI(q) {
+  let ch = (oiStore.get(q) || oiStore.get(q.replace(/USD[TC]$/, '')))?.ch;
+  if (!ch) {
+    const h = await getJSON(`${OI_FAPI}/futures/data/openInterestHist?symbol=${q}&period=5m&limit=289`).catch(() => []), n = h.length - 1;
+    ch = {}; [['5m', 1], ['15m', 3], ['30m', 6], ['1h', 12], ['4h', 48], ['24h', 288]].forEach(([w, k]) => { if (n >= k) ch[w] = (h[n].sumOpenInterest / h[n - k].sumOpenInterest - 1) * 100; });
+  }
+  const t = ['1m', '3m', '5m', '15m', '30m', '1h', '4h', '24h'].filter(w => ch[w] != null && isFinite(ch[w])).map(w => `<span class="${ch[w] >= 0 ? 'up' : 'dn'}">${w} ${sg(ch[w], 1)}</span>`).join(' · ');
+  return '<br>OI change: ' + (t || 'not available');
+}
 async function search99() {
   const out = document.getElementById('gs-out'); let q = document.getElementById('gs-q').value.trim().toUpperCase().replace(/[^\p{L}\p{N}]/gu, '');
   if (!q) { out.innerHTML = ''; return; }
@@ -1722,6 +1732,7 @@ async function search99() {
     if (mkt === 'fut') {
       const [f, oi] = await Promise.all([getJSON(`${base}premiumIndex?symbol=${q}`).catch(() => null), getJSON(`${base}openInterest?symbol=${q}`).catch(() => null)]);
       fut = `${f ? `<br>Mark ${px99(f.markPrice)} · funding ${(f.lastFundingRate * 100).toFixed(4)}%` : ''}${oi ? ` · open interest ${compact(oi.openInterest * price)} USDT` : ''}`;
+      fut += await searchOI(q);
     }
     const hits = club.filter(r => r.sym === q || r.sym === q.replace(/USD[TC]$/, ''));
     out.innerHTML = `<div class="gsc"><button type="button" id="gs-x">Close</button><b>${q}</b> ${px99(price)} (${(+d.priceChangePercent).toFixed(2)}% 24h)<br>High ${px99(d.highPrice)} (${pc99(price, +d.highPrice)} from it) · low ${px99(d.lowPrice)} (${pc99(price, +d.lowPrice)} from it)<br>24h volume ${compact(+d.quoteVolume)} ${q.slice(-4)} · ${d.count} trades${fut}<br>Golden alerts: ${hits.length}${hits.length ? ', latest ' + at99(hits[hits.length - 1].t) : ''}<div class="gst"><table><tr><th>TF</th><th>RSI6</th><th>RSI14</th><th>MACD</th><th>Super</th><th>EMA</th><th>Candle</th><th>30-bar high</th><th>Vol</th></tr>${rows.join('')}</table></div><small>Snapshot at ${new Date().toLocaleTimeString()}. Search again to refresh.</small></div>`;
