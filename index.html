@@ -197,6 +197,17 @@ body .box .row.tfr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px
 .row.tfr .oi{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;margin:0}
 .row.tfr .oi>span{white-space:nowrap}
 .fold{display:block;width:auto;margin:4px 0 4px auto;padding:2px 8px;font-size:12px}
+
+#p80{position:fixed;inset:0;z-index:1000;overflow:auto;padding:10px;background:Canvas;color:CanvasText}
+#p80[hidden]{display:none}
+.h80{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.h80 input{width:70px}.h80 input,.h80 select,.h80 button{font:inherit;padding:6px 8px}
+.g80{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start}
+@media (max-width:800px){.g80{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.g80 section{border:1px solid #8886;border-radius:10px;padding:8px}.g80 h3{margin:0 0 6px;font-size:15px}
+.l80{max-height:38vh;overflow:auto}
+.r80{display:grid;grid-template-columns:1fr auto;gap:0 6px;padding:5px 0;border-top:1px solid #8883;font-size:13px}
+.r80>:nth-child(even){text-align:right}
 </style>
 </head>
 <body>
@@ -986,8 +997,7 @@ async function oiSeed(coin, spec) {
     return out;
   } catch (e) { if (e.fatal || e.paused) throw e; return []; }
 }
-async function oiSeedPrices(coin) {
-  try { const rows = await oiGet(OI_FAPI + '/fapi/v1/klines', { symbol: coin + 'USDT', interval: '5m', limit: 499 }), m = new Map(); for (const k of rows) m.set(Math.floor(k[0] / 300000), parseFloat(k[1])); return m; }
+async function oiSeedPrices(coin) {  try { const rows = await oiGet(OI_FAPI + '/fapi/v1/klines', { symbol: coin + 'USDT', interval: '5m', limit: 499 }), m = new Map(); for (const k of rows) m.set(Math.floor(k[0] / 300000), parseFloat(k[1])); return m; }
   catch (e) { if (e.fatal || e.paused) throw e; return new Map(); }
 }
 async function oiPoll(spec, price) {
@@ -1100,6 +1110,42 @@ function trackEF(coins, now, fresh) {
   }));
   while (efL.length && now - efL[efL.length - 1].t > 300000) efL.pop();   // rows leave after 5 minutes
   $('ef-res').innerHTML = efL.map(r => `<div class="row os"><b>${r.sym}</b><span class="tfc obfire">${r.tf} EMA ▼ · MACD red</span><span class="mu">${new Date(r.t).toLocaleTimeString()}</span></div>`).join('');
+}
+// ---- "The 80s" page: coins whose RSI is above the level on each timeframe
+const TF80 = ['1m', '3m', '5m', '15m', '30m', '1h'];
+let last80 = [];
+function render80(coins) {
+  if (coins) last80 = coins;
+  const page = $('p80'); if (!page || page.hidden) return;
+  const lvl = num($('p80-rsi').value) ?? 80, min = num($('p80-chg').value), dir = $('p80-dir').value;
+  TF80.forEach(tf => {
+    const rows = [];
+    last80.forEach(c => {
+      const st = c.st[tf]; if (!st || !(st.rsi > lvl)) return;
+      const C = st.cl, n = C.length, chg = (C[n - 1] / C[n - 2] - 1) * 100, m = min === null ? null : Math.abs(min);
+      if (m !== null && !(dir === 'u' ? chg >= m : dir === 'd' ? chg <= -m : Math.abs(chg) >= m)) return;
+      rows.push({ sym: c.s.sym, day: c.chg, rsi: st.rsi, chg });
+    });
+    rows.sort((a, b) => b.rsi - a.rsi);
+    $('p80-n-' + tf).textContent = rows.length;
+    $('p80-' + tf).innerHTML = rows.length ? rows.map(r => `<div class="r80"><b>${r.sym}</b><b class="dn">${r.rsi.toFixed(1)}</b><span class="${r.day >= 0 ? 'up' : 'dn'}">24h ${sg(r.day, 1)}</span><span class="${r.chg >= 0 ? 'up' : 'dn'}">candle ${sg(r.chg, 2)}</span></div>`).join('') : '<div class="mu">None</div>';
+  });
+}
+function init80() {
+  const open = document.createElement('button'); open.type = 'button'; open.id = 'p80-open'; open.textContent = 'The 80s';
+  $('fl').after(open);
+  const page = document.createElement('div'); page.id = 'p80'; page.hidden = true;
+  page.innerHTML = `<div class="h80"><button type="button" id="p80-back">← Scanner</button><b>The 80s</b>
+    <label>RSI above <input id="p80-rsi" inputmode="decimal" value="80"></label>
+    <label>Candle change at least % <input id="p80-chg" inputmode="decimal" placeholder="Any"></label>
+    <select id="p80-dir" aria-label="Candle direction"><option value="u">Up</option><option value="d">Down</option><option value="e">Either</option></select></div>
+    <div class="g80">${TF80.map(tf => `<section><h3>${tf} · <span id="p80-n-${tf}">0</span></h3><div class="l80" id="p80-${tf}"></div></section>`).join('')}</div>`;
+  document.body.append(page);
+  const ids = ['p80-rsi', 'p80-chg', 'p80-dir'];
+  try { const o = JSON.parse(localStorage.getItem('page80') || '{}'); ids.forEach(i => { if (o[i] !== undefined) $(i).value = o[i]; }); } catch (e) {}
+  ids.forEach(i => $(i).addEventListener('input', () => { try { localStorage.setItem('page80', JSON.stringify(Object.fromEntries(ids.map(k => [k, $(k).value])))); } catch (e) {} render80(); }));
+  open.onclick = () => { page.hidden = false; document.body.style.overflow = 'hidden'; render80(); };
+  $('p80-back').onclick = () => { page.hidden = true; document.body.style.overflow = ''; };
 }
 function oiLine(c, w0) {
   const o = c.oi;
@@ -1324,6 +1370,7 @@ function refresh() {
   if (coins.length) alertBase = false;
   if (alerted.size > 3000) for (const [k, t] of alerted) if (now - t > 3600000) alerted.delete(k);
   trackLog(coins, now, fresh);
+  render80(coins);
   if (fresh.length) { const kept = {}; log = fresh.concat(log).filter(a => (kept[a.kind] = (kept[a.kind] || 0) + 1) <= ALERT_KEEP); renderAlerts(); const hasW = fresh.some(a => a.kind === 'ow'), hasX = fresh.some(a => a.kind === 'xr'), pa = fresh.filter(a => a.kind === 'pa'), va = fresh.filter(a => a.kind === 'va'), pb = fresh.filter(a => a.kind === 'pb' && !a.t3), t3 = fresh.some(a => a.t3); let wait = 0; const play = (fn, ms) => { if (wait) setTimeout(fn, wait); else fn(); wait += ms; }; if (hasW) play(redAlarm, 3600); if (hasX) play(siren, 3600); const hasPC = fresh.some(a => a.kind === 'pc'); if (hasPC) play(moverChime, 2800); if (pa.length) play(() => priceAlarm(pa[0].dir > 0), 2000); if (va.length) play(volAlarm, 2200); if (t3) play(t3Bang, 1500); if (pb.length) play(() => pbAlarm(pb[0].dir > 0), 1500); if (!hasW && !hasX && !hasPC && !pa.length && !va.length && !pb.length && !t3) beep(fresh.some(a => a.dir > 0)); }
   const mark = key => { seen.add(key); if (!matchedAt.has(key)) matchedAt.set(key, first ? 0 : now); };
   BOXES.forEach(b => {
@@ -1636,6 +1683,7 @@ setInterval(() => { if (dirty && store.size) refresh(); }, 1000);
 function applyFl(on) { document.body.classList.toggle('nof', !on); $('fl').textContent = 'Filters: ' + (on ? 'shown' : 'hidden'); try { alignRes(); } catch (e) {} }
 let flOn = true; try { flOn = localStorage.getItem('moversFl') !== '0'; } catch (e) {}
 applyFl(flOn);
+init80();
 // each TF column can fold its own results away; the choice is remembered
 let folded = {}; try { folded = JSON.parse(localStorage.getItem('moversFold') || '{}'); } catch (e) {}
 BOXES.forEach(b => {
@@ -1948,8 +1996,7 @@ function sndOK(key) {   // false if switched off; otherwise announces the name
     const rules = ALLTF.filter(tf => $('al2-on-' + tf).checked).map(tf => ({ tf, m: $('al2-m-' + tf).value, s: $('al2-s-' + tf).value, lo: num($('al2-lo-' + tf).value), hi: num($('al2-hi-' + tf).value), d: num($('al2-d-' + tf).value), w: $('al2-w-' + tf).value }));
     const moved = (v, r) => r.d === null || (v !== null && (r.w === 'u' ? v >= Math.abs(r.d) : r.w === 'd' ? v <= -Math.abs(r.d) : Math.abs(v) >= Math.abs(r.d)));
     const chgOf = (c, tf) => { const b = c.s.c[tf], n = b && b.cl ? b.cl.length : 0; return n > 1 ? (b.cl[n - 1] / b.cl[n - 2] - 1) * 100 : null; };
-    const fits = (t, r) => !!t && (r.lo === null || t.rsi >= r.lo) && (r.hi === null || t.rsi <= r.hi) && (!r.s || (r.s === 'r' ? t.dir < 0 : t.dir > 0))
-      && (!r.m || (r.m === 'r' ? !t.bull : r.m === 'g' ? t.bull : r.m === 'rs' ? !t.bull && t.contr >= 1 : r.m === 'rg' ? !t.bull && t.expd >= 1 : t.bull && t.contr >= 1));
+    const fits = (t, r) => !!t && (r.lo === null || t.rsi >= r.lo) && (r.hi === null || t.rsi <= r.hi) && (!r.s || (r.s === 'r' ? t.dir < 0 : t.dir > 0))      && (!r.m || (r.m === 'r' ? !t.bull : r.m === 'g' ? t.bull : r.m === 'rs' ? !t.bull && t.contr >= 1 : r.m === 'rg' ? !t.bull && t.expd >= 1 : t.bull && t.contr >= 1));
     const list = coins.map(c => ({ c, hit: rules.filter(r => fits(c.st[r.tf], r) && moved(chgOf(c, r.tf), r)).map(r => r.tf) })).filter(x => x.hit.length).sort((a, b) => a.c.chg - b.c.chg);
     $('al-n').textContent = rules.length ? list.length + ' coins' : '';
     $('al-res').innerHTML = list.map(({ c, hit }) => `<div class="row a"><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span></div><div class="mu" style="text-align:right">${hit.map(tf => tf + ' · RSI ' + c.st[tf].rsi.toFixed(1) + (chgOf(c, tf) === null ? '' : ' · candle ' + sg(chgOf(c, tf), 1))).join('<br>')}</div></div>`).join('');
