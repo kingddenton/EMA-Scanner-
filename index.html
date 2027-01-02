@@ -1400,7 +1400,9 @@ async function scan() {
     const worker = async () => {
       while (i < top.length) {
         const t = top[i++], sym = t.symbol.replace(/USDT$/, ''), old = store.get(sym), f = { open24: +t.openPrice, high24: +t.highPrice, low24: +t.lowPrice, qv: +t.quoteVolume };
-        if (live && old) { Object.assign(old, f); next.set(sym, old); continue; }
+        // keep streamed candles only while complete: a missed candle gives wrong MACD, Supertrend and RSI counts, so reload that coin
+        const whole = old && IVS.every(iv => { const b = old.c[iv]; return b && !b.gap && Date.now() - b.lastT < 2 * MIN[iv] * 60000 + 20000; });
+        if (live && whole) { Object.assign(old, f); next.set(sym, old); continue; }
         try {
           const c = {};
           await Promise.all(IVS.map(async iv => {
@@ -1455,6 +1457,7 @@ function connect(src) {
       if (k.i === '1m') { s.price = +k.c; dirty = true; }
       if (!k.x) b.live = { t: k.t, c: +k.c, h: +k.h, l: +k.l, q: +k.q, tq: +k.Q };
       if (k.x && k.t > b.lastT) {
+        if (b.lastT && k.t - b.lastT > MIN[k.i] * 60000) b.gap = true;   // candles were missed
         b.live = null; b.cl.push(+k.c); b.h.push(+k.h); b.l.push(+k.l); b.q.push(+k.q); if (b.tq) b.tq.push(+k.Q);
         if (b.cl.length > 300) { b.cl.shift(); b.h.shift(); b.l.shift(); b.q.shift(); if (b.tq) b.tq.shift(); }
         b.lastT = k.t; dirty = true;
@@ -1995,21 +1998,3 @@ function sndOK(key) {   // false if switched off; otherwise announces the name
       const path = fut ? `continuousKlines?pair=${q}&contractType=PERPETUAL&interval=1s&limit=499` : `klines?symbol=${q}&interval=1s&limit=499`;
       const d = await getJSON(src.rest + src.p + path); if (my !== run) return;
       d.forEach(x => push([x[0], +x[1], +x[2], +x[3], +x[4]]));
-    } catch (e) { info(`Couldn't load 1s candles for ${q} (${e.message}). Waiting for live data…`); }
-    if (my !== run) return;
-    const url = fut ? `wss://fstream.binance.com/market/ws/${q.toLowerCase()}_perpetual@continuousKline_1s` : `${src.ws[0]}/${q.toLowerCase()}@kline_1s`;
-    const connect = () => {
-      ws = new WebSocket(url);
-      ws.onmessage = ev => { const x = JSON.parse(ev.data).k; if (!x) return; lastMsg = Date.now(); push([x.t, +x.o, +x.h, +x.l, +x.c]); };
-      ws.onclose = () => { if (my === run) setTimeout(() => { if (my === run) connect(); }, 3000); };
-    };
-    lastMsg = Date.now(); connect();
-    timer = setInterval(() => { if (k.length < 110) info(`${q}: collecting 1s candles, ${k.length} of 110…`); else draw(); }, 1000);   // redraws once a second however fast data arrives
-    draw();
-  }
-  btn.onclick = open;
-  $('os-x').onclick = () => { stop(); box.hidden = true; };
-})();
-</script>
-</body>
-</html>
