@@ -1641,6 +1641,7 @@ BOXES.forEach(b => {
   const show = () => { res.style.display = folded[b.id] ? 'none' : ''; btn.textContent = (folded[b.id] ? '▸ Show ' : '▾ Hide ') + b.iv + ' results'; btn.setAttribute('aria-expanded', !folded[b.id]); };
   btn.onclick = () => { folded[b.id] = !folded[b.id]; try { localStorage.setItem('moversFold', JSON.stringify(folded)); } catch (e) {} show(); };
   res.before(btn); show();
+  $(b.id + '-spc').style.display = 'none';   // columns need no levelling gap: results start right under the button
 });
 let view = null, dashFl = false;
 try { view = localStorage.getItem('moversView'); } catch (e) {}
