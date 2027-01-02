@@ -1998,3 +1998,21 @@ function sndOK(key) {   // false if switched off; otherwise announces the name
       const path = fut ? `continuousKlines?pair=${q}&contractType=PERPETUAL&interval=1s&limit=499` : `klines?symbol=${q}&interval=1s&limit=499`;
       const d = await getJSON(src.rest + src.p + path); if (my !== run) return;
       d.forEach(x => push([x[0], +x[1], +x[2], +x[3], +x[4]]));
+    } catch (e) { info(`Couldn't load 1s candles for ${q} (${e.message}). Waiting for live data…`); }
+    if (my !== run) return;
+    const url = fut ? `wss://fstream.binance.com/market/ws/${q.toLowerCase()}_perpetual@continuousKline_1s` : `${src.ws[0]}/${q.toLowerCase()}@kline_1s`;
+    const connect = () => {
+      ws = new WebSocket(url);
+      ws.onmessage = ev => { const x = JSON.parse(ev.data).k; if (!x) return; lastMsg = Date.now(); push([x.t, +x.o, +x.h, +x.l, +x.c]); };
+      ws.onclose = () => { if (my === run) setTimeout(() => { if (my === run) connect(); }, 3000); };
+    };
+    lastMsg = Date.now(); connect();
+    timer = setInterval(() => { if (k.length < 110) info(`${q}: collecting 1s candles, ${k.length} of 110…`); else draw(); }, 1000);   // redraws once a second however fast data arrives
+    draw();
+  }
+  btn.onclick = open;
+  $('os-x').onclick = () => { stop(); box.hidden = true; };
+})();
+</script>
+</body>
+</html>
