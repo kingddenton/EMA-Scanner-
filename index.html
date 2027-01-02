@@ -196,11 +196,6 @@ body .box .row.tfr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px
 .row.tfr .pcl{grid-column:2;grid-row:3;margin:0;text-align:right}
 .row.tfr .oi{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;margin:0}
 .row.tfr .oi>span{white-space:nowrap}
-
-/* Filters: hidden also tucks away every top-bar setting; only the buttons and the sound guide stay */
-body.nof .bar > label,body.nof .bar > span,body.nof h1,body.nof p.sub{display:none!important}
-body.nof .bar{align-items:center}
-.fold{display:block;width:100%;margin:6px 0;padding:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -997,12 +992,12 @@ async function oiSeedPrices(coin) {
 async function oiPoll(spec, price) {
   const lin = await Promise.all(spec.lin.map(async x => [x, parseFloat((await oiGet(OI_FAPI + '/fapi/v1/openInterest', { symbol: x })).openInterest)]));
   const cmc = await Promise.all(spec.cm.map(async ([x, size]) => parseFloat((await oiGet(OI_DAPI + '/dapi/v1/openInterest', { symbol: x })).openInterest) * size));
-  if (cmc.length && !price) throw new Error('no price');  const usdt = lin.filter(([x]) => x.includes('USDT')).reduce((a, [, v]) => a + v, 0), usdc = lin.filter(([x]) => x.includes('USDC')).reduce((a, [, v]) => a + v, 0);
+  if (cmc.length && !price) throw new Error('no price');
+  const usdt = lin.filter(([x]) => x.includes('USDT')).reduce((a, [, v]) => a + v, 0), usdc = lin.filter(([x]) => x.includes('USDC')).reduce((a, [, v]) => a + v, 0);
   const coinm = cmc.length ? cmc.reduce((a, v) => a + v, 0) / price : 0;
   return { usdt, usdc, coinm, total: usdt + usdc + coinm };
 }
-const oiTrim = h => { const cut = Date.now() / 1000 - OI_KEEP; while (h.length && h[0][0] < cut) h.shift(); };
-async function oiLoadCoin(coin) {
+const oiTrim = h => { const cut = Date.now() / 1000 - OI_KEEP; while (h.length && h[0][0] < cut) h.shift(); };async function oiLoadCoin(coin) {
   const info = await oiDiscover(), spec = { lin: info.lin.get(coin) || [], cm: info.cm.get(coin) || [] };
   if (!spec.lin.length && !spec.cm.length) { oiFailed.set(coin, Date.now() + 86400000); return; }
   const price = (store.get(coin) || {}).price;
@@ -1636,15 +1631,6 @@ setInterval(() => { if (dirty && store.size) refresh(); }, 1000);
 function applyFl(on) { document.body.classList.toggle('nof', !on); $('fl').textContent = 'Filters: ' + (on ? 'shown' : 'hidden'); try { alignRes(); } catch (e) {} }
 let flOn = true; try { flOn = localStorage.getItem('moversFl') !== '0'; } catch (e) {}
 applyFl(flOn);
-// each TF column can fold its own results away; the choice is remembered
-let folded = {}; try { folded = JSON.parse(localStorage.getItem('moversFold') || '{}'); } catch (e) {}
-BOXES.forEach(b => {
-  const res = $(b.id + '-res'); if (!res) return;
-  const btn = document.createElement('button'); btn.type = 'button'; btn.id = b.id + '-fold'; btn.className = 'fold';
-  const show = () => { res.style.display = folded[b.id] ? 'none' : ''; btn.textContent = (folded[b.id] ? '▸ Show ' : '▾ Hide ') + b.iv + ' results'; btn.setAttribute('aria-expanded', !folded[b.id]); };
-  btn.onclick = () => { folded[b.id] = !folded[b.id]; try { localStorage.setItem('moversFold', JSON.stringify(folded)); } catch (e) {} show(); };
-  res.before(btn); show();
-});
 let view = null, dashFl = false;
 try { view = localStorage.getItem('moversView'); } catch (e) {}
 if (view !== 'dash' && view !== 'page') view = matchMedia('(min-width:1000px) and (orientation:landscape)').matches ? 'dash' : 'page';
@@ -1997,3 +1983,20 @@ function sndOK(key) {   // false if switched off; otherwise announces the name
       const path = fut ? `continuousKlines?pair=${q}&contractType=PERPETUAL&interval=1s&limit=499` : `klines?symbol=${q}&interval=1s&limit=499`;
       const d = await getJSON(src.rest + src.p + path); if (my !== run) return;
       d.forEach(x => push([x[0], +x[1], +x[2], +x[3], +x[4]]));
+    } catch (e) { info(`Couldn't load 1s candles for ${q} (${e.message}). Waiting for live data…`); }
+    if (my !== run) return;
+    const url = fut ? `wss://fstream.binance.com/market/ws/${q.toLowerCase()}_perpetual@continuousKline_1s` : `${src.ws[0]}/${q.toLowerCase()}@kline_1s`;
+    const connect = () => {
+      ws = new WebSocket(url);
+      ws.onmessage = ev => { const x = JSON.parse(ev.data).k; if (!x) return; lastMsg = Date.now(); push([x.t, +x.o, +x.h, +x.l, +x.c]); };
+      ws.onclose = () => { if (my === run) setTimeout(() => { if (my === run) connect(); }, 3000); };
+    };
+    lastMsg = Date.now(); connect();
+    timer = setInterval(() => { if (k.length < 110) info(`${q}: collecting 1s candles, ${k.length} of 110…`); else draw(); }, 1000);   // redraws once a second however fast data arrives
+    draw();
+  }
+  btn.onclick = open;
+  $('os-x').onclick = () => { stop(); box.hidden = true; };})();
+</script>
+</body>
+</html>
