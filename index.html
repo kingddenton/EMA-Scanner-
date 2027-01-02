@@ -196,6 +196,11 @@ body .box .row.tfr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px
 .row.tfr .pcl{grid-column:2;grid-row:3;margin:0;text-align:right}
 .row.tfr .oi{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 10px;margin:0}
 .row.tfr .oi>span{white-space:nowrap}
+
+/* Filters: hidden also tucks away every top-bar setting; only the buttons and the sound guide stay */
+body.nof .bar > label,body.nof .bar > span,body.nof h1,body.nof p.sub{display:none!important}
+body.nof .bar{align-items:center}
+.fold{display:block;width:100%;margin:6px 0;padding:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -992,8 +997,7 @@ async function oiSeedPrices(coin) {
 async function oiPoll(spec, price) {
   const lin = await Promise.all(spec.lin.map(async x => [x, parseFloat((await oiGet(OI_FAPI + '/fapi/v1/openInterest', { symbol: x })).openInterest)]));
   const cmc = await Promise.all(spec.cm.map(async ([x, size]) => parseFloat((await oiGet(OI_DAPI + '/dapi/v1/openInterest', { symbol: x })).openInterest) * size));
-  if (cmc.length && !price) throw new Error('no price');
-  const usdt = lin.filter(([x]) => x.includes('USDT')).reduce((a, [, v]) => a + v, 0), usdc = lin.filter(([x]) => x.includes('USDC')).reduce((a, [, v]) => a + v, 0);
+  if (cmc.length && !price) throw new Error('no price');  const usdt = lin.filter(([x]) => x.includes('USDT')).reduce((a, [, v]) => a + v, 0), usdc = lin.filter(([x]) => x.includes('USDC')).reduce((a, [, v]) => a + v, 0);
   const coinm = cmc.length ? cmc.reduce((a, v) => a + v, 0) / price : 0;
   return { usdt, usdc, coinm, total: usdt + usdc + coinm };
 }
@@ -1336,16 +1340,22 @@ function refresh() {
       return `<div class="row tfr${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="v ${vcls(v, ind)}">${fval(v, ind)}</div><div class="tg">${netTag(c, b.iv)}<span class="${t.bull ? 'up' : 'dn'}">M${t.bull ? '▲' : '▼'}${t.streak}</span>${t.contr ? `<span class="mu" title="MACD histogram shrinking for ${t.contr} candles">↘${t.contr}</span>` : ''}${t.expd ? `<span class="mu" title="MACD histogram growing for ${t.expd} candles">↗${t.expd}</span>` : ''}<span class="${t.dir > 0 ? 'up' : 'dn'}">S${t.dir > 0 ? '▲' : '▼'}${t.ago}</span>${cfg[b.id].dh !== null ? `<span class="mu" title="Below the ${cfg[b.id].dhN || 30}-candle high">hi −${(hiDist(t, cfg[b.id].dhN) || 0).toFixed(1)}%</span>` : ''}${cfg[b.id].ema && t.eok ? `<span class="${t.esign > 0 ? 'up' : 'dn'}" title="EMA 7 ${t.esign > 0 ? 'above' : 'below'} EMA 25 for ${t.erun} candles; EMA 99 is ${t.e99 < Math.min(t.e7, t.e25) ? 'below both' : t.e99 > Math.max(t.e7, t.e25) ? 'above both' : 'between them'}">E${t.esign > 0 ? '▲' : '▼'}${t.erun}</span>` : ''}</div><div class="vl">${compact(t.vol)}${t.rv == null ? '' : `<span class="${t.rv >= 3 ? 'up' : 'mu'}" title="Volume vs this coin\'s normal"> ${t.rv.toFixed(1)}×</span>`}</div>${p === null ? '' : `<div class="pcl"><span class="${p >= 0 ? 'up' : 'dn'}">Δ ${sg(p, 1)}</span></div>`}${oiLine(c, cfg[b.id].oir[0]?.[0] || b.iv)}</div>`;
     }).join('') : '<div class="mu pad">No coins match these filters</div>';
   });
-  const onb = BOXES.filter(b => cfg[b.id].on), on = onb.filter(b => cfg[b.id].inall), all = on.length ? coins.filter(c => on.every(b => c.ok[b.id])).sort((x, y) => srt === 'oi' ? oiv(y) - oiv(x) : srt === 'rsi' ? y.st[on[0].iv].rsi - x.st[on[0].iv].rsi : srt === 'rsia' ? x.st[on[0].iv].rsi - y.st[on[0].iv].rsi : y.chg - x.chg) : [];
+  const onb = BOXES.filter(b => cfg[b.id].on), on = onb.filter(b => cfg[b.id].inall);
+  const order = bx => (x, y) => srt === 'oi' ? oiv(y) - oiv(x) : srt === 'rsi' ? y.st[bx[0].iv].rsi - x.st[bx[0].iv].rsi : srt === 'rsia' ? x.st[bx[0].iv].rsi - y.st[bx[0].iv].rsi : y.chg - x.chg;
+  // Green and Red are matched separately; White columns count for both
+  const has = side => on.some(b => b.side === side);
+  const groups = (has('g') || has('r') ? [['g', 'Green matches', '🟢', '#0a9b63'], ['r', 'Red matches', '🔴', '#e0364c']].filter(g => has(g[0])) : on.length ? [['w', 'White matches', '⚪', '#888']] : [])
+    .map(([side, name, dot, col]) => { const bx = on.filter(b => b.side === side || b.side === 'w'); return { name, dot, col, bx, list: coins.filter(c => bx.every(b => c.ok[b.id] && (b.side === 'w' || c.st[b.iv].bull === (b.side === 'g')))).sort(order(bx)) }; });   // green needs MACD green on that timeframe, red needs MACD red
+  const all = [...new Set(groups.flatMap(g => g.list))];
   all.sort((x, y) => (flashOf('all|' + y.s.sym) !== null) - (flashOf('all|' + x.s.sym) !== null));
   logMatch(all, now);
   logFlips(coins, now);
   const nfa = all.filter(c => flashOf('all|' + c.s.sym) !== null).length;
   $('all-n').innerHTML = all.length + ' coins' + (nfa ? ` <span class="chip fl">${nfa} alert</span>` : '');
-  $('all-res').innerHTML = all.length ? all.map(c => {
+  $('all-res').innerHTML = groups.length ? groups.map(g => `<div style="font-weight:700;color:${g.col};padding:8px 0 4px">${g.dot} ${g.name} · ${g.list.length}</div>` + (g.list.length ? [...g.list].sort((x, y) => (flashOf('all|' + y.s.sym) !== null) - (flashOf('all|' + x.s.sym) !== null)).map(c => {
     const key = 'all|' + c.s.sym; mark(key);
-    return `<div class="row a${fc(key)}"${fs(key)}><div><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${on.map(b => fval(val(c.st[b.iv], ind), ind)).join(' · ')}</div></div>`;
-  }).join('') : '<div class="mu pad">No coin passes every enabled box</div>';
+    return `<div class="row a${fc(key)}"${fs(key)}><div style="border-left:4px solid ${g.col};padding-left:6px"><b>${c.s.sym}</b><span class="sm ${c.chg >= 0 ? 'up' : 'dn'}">${sg(c.chg, 1)}</span>${nw(key)}</div><div class="mu" style="text-align:right">${g.bx.map(b => b.iv + ' ' + fval(val(c.st[b.iv], ind), ind)).join(' · ')}</div></div>`;
+  }).join('') : '<div class="mu pad">None</div>')).join('') : '<div class="mu pad">Tick “Count in Match in all” on a column</div>';
   for (const k of [...matchedAt.keys()]) if (!seen.has(k)) matchedAt.delete(k);
   renderAL(coins);
   renderOW(coins, now);
@@ -1626,6 +1636,15 @@ setInterval(() => { if (dirty && store.size) refresh(); }, 1000);
 function applyFl(on) { document.body.classList.toggle('nof', !on); $('fl').textContent = 'Filters: ' + (on ? 'shown' : 'hidden'); try { alignRes(); } catch (e) {} }
 let flOn = true; try { flOn = localStorage.getItem('moversFl') !== '0'; } catch (e) {}
 applyFl(flOn);
+// each TF column can fold its own results away; the choice is remembered
+let folded = {}; try { folded = JSON.parse(localStorage.getItem('moversFold') || '{}'); } catch (e) {}
+BOXES.forEach(b => {
+  const res = $(b.id + '-res'); if (!res) return;
+  const btn = document.createElement('button'); btn.type = 'button'; btn.id = b.id + '-fold'; btn.className = 'fold';
+  const show = () => { res.style.display = folded[b.id] ? 'none' : ''; btn.textContent = (folded[b.id] ? '▸ Show ' : '▾ Hide ') + b.iv + ' results'; btn.setAttribute('aria-expanded', !folded[b.id]); };
+  btn.onclick = () => { folded[b.id] = !folded[b.id]; try { localStorage.setItem('moversFold', JSON.stringify(folded)); } catch (e) {} show(); };
+  res.before(btn); show();
+});
 let view = null, dashFl = false;
 try { view = localStorage.getItem('moversView'); } catch (e) {}
 if (view !== 'dash' && view !== 'page') view = matchMedia('(min-width:1000px) and (orientation:landscape)').matches ? 'dash' : 'page';
@@ -1978,21 +1997,3 @@ function sndOK(key) {   // false if switched off; otherwise announces the name
       const path = fut ? `continuousKlines?pair=${q}&contractType=PERPETUAL&interval=1s&limit=499` : `klines?symbol=${q}&interval=1s&limit=499`;
       const d = await getJSON(src.rest + src.p + path); if (my !== run) return;
       d.forEach(x => push([x[0], +x[1], +x[2], +x[3], +x[4]]));
-    } catch (e) { info(`Couldn't load 1s candles for ${q} (${e.message}). Waiting for live data…`); }
-    if (my !== run) return;
-    const url = fut ? `wss://fstream.binance.com/market/ws/${q.toLowerCase()}_perpetual@continuousKline_1s` : `${src.ws[0]}/${q.toLowerCase()}@kline_1s`;
-    const connect = () => {
-      ws = new WebSocket(url);
-      ws.onmessage = ev => { const x = JSON.parse(ev.data).k; if (!x) return; lastMsg = Date.now(); push([x.t, +x.o, +x.h, +x.l, +x.c]); };
-      ws.onclose = () => { if (my === run) setTimeout(() => { if (my === run) connect(); }, 3000); };
-    };
-    lastMsg = Date.now(); connect();
-    timer = setInterval(() => { if (k.length < 110) info(`${q}: collecting 1s candles, ${k.length} of 110…`); else draw(); }, 1000);   // redraws once a second however fast data arrives
-    draw();
-  }
-  btn.onclick = open;
-  $('os-x').onclick = () => { stop(); box.hidden = true; };
-})();
-</script>
-</body>
-</html>
